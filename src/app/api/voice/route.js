@@ -27,8 +27,26 @@ export async function POST(req) {
             return NextResponse.json({ message: "Text required for voice generation" }, { status: 400 });
         }
 
+        // Retrieve available voices dynamically to bypass voice-library/premade deprecations and account restrictions!
+        const voicesResponse = await fetch("https://api.elevenlabs.io/v1/voices", {
+            headers: {
+                "xi-api-key": process.env.ELEVENLABS_API_KEY
+            }
+        });
+
+        let voiceId = "21m00Tcm4TlvDq8ikWAM"; // Fallback default ID
+
+        if (voicesResponse.ok) {
+            const voicesData = await voicesResponse.json();
+            if (voicesData.voices && voicesData.voices.length > 0) {
+                // Dynamically pick the first voice authorized and active on this API key!
+                voiceId = voicesData.voices[0].voice_id;
+                console.log(`Using dynamically retrieved voice ID: ${voiceId} (${voicesData.voices[0].name})`);
+            }
+        }
+
         const response = await fetch(
-            "https://api.elevenlabs.io/v1/text-to-speech/CwhRBWXzGAHq8TQ4Fs17",
+            `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`,
             {
                 method: "POST",
                 headers: {
@@ -37,14 +55,16 @@ export async function POST(req) {
                 },
                 body: JSON.stringify({
                     text: text,
-                    model_id: "eleven_monolingual_v1"
+                    model_id: "eleven_multilingual_v2"
                 })
             }
         );
 
         if (!response.ok) {
-            console.error("ElevenLabs API Response status:", response.status);
-            throw new Error("Failed to generate speech from ElevenLabs service.");
+            const errorDetails = await response.json().catch(() => ({}));
+            console.error("ElevenLabs API Response Error details:", errorDetails);
+            const errMsg = errorDetails?.detail?.message || `ElevenLabs API error (Status: ${response.status}).`;
+            throw new Error(errMsg);
         }
 
         const audioBuffer = await response.arrayBuffer();
