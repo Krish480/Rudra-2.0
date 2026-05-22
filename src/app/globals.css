@@ -1,26 +1,209 @@
 @import "tailwindcss";
 
+/* =========================
+   DARK PREMIUM THEME
+========================= */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-main: #090d16;
+  --bg-sidebar: #05080e;
+  --bg-card: #111827;
+  --bg-input: #1f2937;
+
+  --text-primary: #ffffff;
+  --text-muted: #9ca3af;
+
+  --border-color: #1f2937;
+  --accent-color: #f97316;
+  --accent-glow: rgba(249, 115, 22, 0.15);
+  --glass-bg: rgba(17, 24, 39, 0.7);
+  --glass-border: rgba(255, 255, 255, 0.06);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+.quick-card {
+  background: var(--bg-card);
+  padding: 1rem;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  transition: all 0.2s ease;
+  font-size: 14px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+.quick-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--accent-color);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+}
+
+.light {
+  --bg-main: #f8fafc;
+  --bg-sidebar: #ffffff;
+  --bg-card: #ffffff;
+  --bg-input: #f1f5f9;
+
+  --text-primary: #0f172a;
+  --text-muted: #64748b;
+
+  --border-color: #e2e8f0;
+  --accent-color: #ea580c;
+  --accent-glow: rgba(234, 88, 12, 0.1);
+  --glass-bg: rgba(255, 255, 255, 0.8);
+  --glass-border: rgba(0, 0, 0, 0.05);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg-main);
+  color: var(--text-primary);
+  transition: background 0.3s ease, color 0.3s ease;
+  font-family: Inter, sans-serif;
+  overflow-x: hidden;
+}
+
+/* =========================
+   FUTURISTIC / GLASSMORPHIC DESIGN SYSTEM
+========================= */
+
+/* Shifting animated aura backdrop */
+.futuristic-bg {
+  position: relative;
+  background: radial-gradient(circle at 10% 20%, rgba(15, 23, 42, 1) 0%, rgba(9, 13, 22, 1) 90%);
+  overflow: hidden;
+}
+
+.futuristic-bg::before,
+.futuristic-bg::after {
+  content: "";
+  position: absolute;
+  width: 500px;
+  height: 500px;
+  border-radius: 50%;
+  filter: blur(140px);
+  opacity: 0.18;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.futuristic-bg::before {
+  background: radial-gradient(circle, var(--accent-color) 0%, transparent 70%);
+  top: -10%;
+  right: -10%;
+  animation: float-slow 20s infinite alternate ease-in-out;
+}
+
+.futuristic-bg::after {
+  background: radial-gradient(circle, #6366f1 0%, transparent 70%);
+  bottom: -15%;
+  left: -10%;
+  animation: float-reverse 25s infinite alternate ease-in-out;
+}
+
+@keyframes float-slow {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-80px, 40px) scale(1.1); }
+  100% { transform: translate(40px, -60px) scale(0.9); }
+}
+
+@keyframes float-reverse {
+  0% { transform: translate(0, 0) scale(0.9); }
+  50% { transform: translate(60px, -40px) scale(1.05); }
+  100% { transform: translate(-40px, 80px) scale(1); }
+}
+
+/* Glassmorphism card container */
+.glass-card {
+  background: var(--glass-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+  transition: border-color 0.4s ease, box-shadow 0.4s ease;
+}
+
+.glass-card:hover {
+  border-color: rgba(249, 115, 22, 0.2);
+  box-shadow: 0 25px 60px rgba(249, 115, 22, 0.08);
+}
+
+/* Neon animated border button */
+.neo-btn {
+  background: linear-gradient(135deg, var(--accent-color) 0%, #d97706 100%);
+  box-shadow: 0 4px 20px rgba(249, 115, 22, 0.35);
+  position: relative;
+  overflow: hidden;
+  z-index: 1;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.neo-btn::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  transition: 0.5s;
+  z-index: -1;
+}
+
+.neo-btn:hover::before {
+  left: 100%;
+}
+
+.neo-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(249, 115, 22, 0.5);
+}
+
+.neo-btn:active {
+  transform: translateY(0);
+}
+
+/* Custom premium input fields */
+.neo-input {
+  background: rgba(17, 24, 39, 0.4);
+  border: 1px solid var(--border-color);
+  color: #fff;
+  transition: all 0.3s ease;
+}
+
+.neo-input:focus {
+  border-color: var(--accent-color);
+  background: rgba(17, 24, 39, 0.6);
+  box-shadow: 0 0 15px var(--accent-glow);
+  outline: none;
+}
+
+/* Shimmer/pulse loading effects */
+.shimmer-pulse {
+  animation: pulse 1.5s infinite ease-in-out;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+/* Custom slow bounce animation for the logo */
+@keyframes bounce-slow {
+  0%, 100% {
+    transform: translateY(-5%);
+    animation-timing-function: cubic-bezier(0.8, 0, 1, 1);
+  }
+  50% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0, 0, 0.2, 1);
+  }
+}
+.animate-bounce-slow {
+  animation: bounce-slow 3s infinite;
+}
+
+/* Smooth fade in transition for errors and components */
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in {
+  animation: fade-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
