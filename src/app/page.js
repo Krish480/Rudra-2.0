@@ -13,6 +13,7 @@ export default function Home() {
   const [message, setMessage] = useState("");
   const [conversations, setConversations] = useState([]);
   const [activeConversation, setActiveConversation] = useState(null);
+  const [isAiResponding, setIsAiResponding] = useState(false);
 
   const token =
     typeof window !== "undefined"
@@ -116,11 +117,13 @@ export default function Home() {
   /* Send Message */
   const sendMessage = async () => {
     const textToSend = message.trim();
-    if (!textToSend || !token) return;
+    if (!textToSend || !token || isAiResponding) return;
 
     let conversationId = activeConversation;
 
     try {
+      setIsAiResponding(true);
+
       // If no active conversation → create one
       if (!conversationId) {
         const res = await fetch("/api/conversations", {
@@ -179,6 +182,8 @@ export default function Home() {
     } catch (error) {
       console.error("Send Message Error:", error);
       alert(error.message || "Connection error. Failed to send message.");
+    } finally {
+      setIsAiResponding(false);
     }
   };
 
@@ -201,11 +206,12 @@ export default function Home() {
 
       {/* Main Chat */}
       <div className="flex-1 flex flex-col">
-        <ChatArea messages={messages} />
+        <ChatArea messages={messages} loading={isAiResponding} />
         <ChatInput
           message={message}
           setMessage={setMessage}
           sendMessage={sendMessage}
+          loading={isAiResponding}
         />
       </div>
 
