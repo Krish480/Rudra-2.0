@@ -5,6 +5,76 @@ import axios from "axios";
 import pool from "@/lib/db";
 import { verifyToken } from "@/lib/auth";
 
+// Asynchronous Background Memory Extraction
+async function extractAndSaveMemory(userId, userMessage) {
+    try {
+        const response = await axios.post(
+            "https://openrouter.ai/api/v1/chat/completions",
+            {
+                model: "openrouter/free",
+                messages: [
+                    {
+                        role: "system",
+                        content: `You are a memory extraction utility. Analyze the user's message and identify any personal facts, preferences, names, interests, or long-term goals.
+                        If any are found, respond ONLY with a JSON array of objects representing the memories to save.
+                        Each object must have "type" (one of: 'name', 'goal', 'interest', 'topic', 'preference') and "content" (the detailed fact to remember).
+                        If no personal information is being shared or declared, respond with exactly: []
+                        Do not explain, do not add markdown code blocks, do not output any other text than raw JSON.`
+                    },
+                    { role: "user", content: userMessage }
+                ]
+            },
+            {
+                headers: {
+                    Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+                    "Content-Type": "application/json",
+                    "HTTP-Referer": "http://localhost:3000",
+                    "X-Title": "Rudra 2.0"
+                },
+                timeout: 6000
+            }
+        );
+
+        let content = response.data.choices[0].message.content.trim();
+
+        // Extract JSON block in case LLM wraps it inside markdown fences
+        if (content.includes("```")) {
+            const matches = content.match(/\[[\s\S]*\]/);
+            if (matches) content = matches[0];
+        }
+
+        const extracted = JSON.parse(content);
+
+        if (Array.isArray(extracted) && extracted.length > 0) {
+            for (const item of extracted) {
+                if (['name', 'goal', 'interest', 'topic', 'preference'].includes(item.type) && item.content) {
+                    // Check if memory type already exists for the user
+                    const [existing] = await pool.query(
+                        "SELECT * FROM memories WHERE user_id = ? AND memory_type = ?",
+                        [userId, item.type]
+                    );
+
+                    if (existing.length > 0) {
+                        // Update existing memory
+                        await pool.query(
+                            "UPDATE memories SET content = ? WHERE user_id = ? AND memory_type = ?",
+                            [item.content, userId, item.type]
+                        );
+                    } else {
+                        // Insert new memory
+                        await pool.query(
+                            "INSERT INTO memories (user_id, memory_type, content) VALUES (?, ?, ?)",
+                            [userId, item.type, item.content]
+                        );
+                    }
+                }
+            }
+        }
+    } catch (e) {
+        console.error("Memory extraction failed:", e.message);
+    }
+}
+
 export async function POST(req) {
     try {
         const authHeader = req.headers.get("authorization");
@@ -26,6 +96,19 @@ export async function POST(req) {
             return NextResponse.json({ message: "Message and Conversation ID are required" }, { status: 400 });
         }
 
+        // Initialize memories table if it does not exist (robust automated startup helper)
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS memories (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                user_id INT NOT NULL,
+                memory_type VARCHAR(100) NOT NULL,
+                content TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        `);
+
         // Verify conversation ownership
         const [conversations] = await pool.query(
             "SELECT * FROM conversations WHERE id = ? AND user_id = ?",
@@ -42,7 +125,38 @@ export async function POST(req) {
             [decoded.id, "user", message, conversationId]
         );
 
-        // OpenRouter API Call
+        // Run memory extraction asynchronously in the background so it doesn't delay chat latency
+        extractAndSaveMemory(decoded.id, message);
+
+        // Fetch User's memories to inject into system prompt
+        const [memories] = await pool.query(
+            "SELECT memory_type, content FROM memories WHERE user_id = ?",
+            [decoded.id]
+        );
+
+        let memoriesContext = "";
+        if (memories.length > 0) {
+            memoriesContext = "\n[USER PROFILE MEMORY]: Here is what you remember about this user from previous chats:\n" +
+                memories.map(m => `- ${m.memory_type.toUpperCase()}: ${m.content}`).join("\n");
+        }
+
+        // Fetch last 10 messages of the conversation for full contextual memory
+        const [historyRows] = await pool.query(
+            "SELECT role, content FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 10",
+            [conversationId]
+        );
+
+        // Reverse to ensure chronological order (ASC)
+        const messageHistory = historyRows.reverse().map(row => ({
+            role: row.role,
+            content: row.content
+        }));
+
+        const systemPrompt = `You are Rudra 2.0, a premium, highly helpful and intelligent virtual assistant. Speak clearly, politely, and professionally. Support standard markdown formatting in your answers.
+${memoriesContext}
+Ensure you remember these user preferences, goals, and interests, referencing them naturally if appropriate. Do not explicitly say 'According to my database' or 'As you told me before' unless it fits the context naturally.`;
+
+        // OpenRouter API Call with full memory context
         let response;
         try {
             response = await axios.post(
@@ -50,12 +164,8 @@ export async function POST(req) {
                 {
                     model: "openrouter/free",
                     messages: [
-                        {
-                            role: "system",
-                            content:
-                                "You are Rudra, a highly helpful and intelligent virtual assistant. Speak clearly and professionally like a human. No emojis. No markdown. Answer like an expert."
-                        },
-                        { role: "user", content: message }
+                        { role: "system", content: systemPrompt },
+                        ...messageHistory
                     ]
                 },
                 {
