@@ -14,6 +14,7 @@ export default function Home() {
   const [conversations, setConversations] = useState([]);
   const [activeConversation, setActiveConversation] = useState(null);
   const [isAiResponding, setIsAiResponding] = useState(false);
+  const [isChatLoading, setIsChatLoading] = useState(false);
 
   const token =
     typeof window !== "undefined"
@@ -60,6 +61,7 @@ export default function Home() {
 
     const fetchMessages = async () => {
       try {
+        setIsChatLoading(true);
         const res = await fetch(`/api/messages/${activeConversation}`, {
           headers: {
             Authorization: `Bearer ${token}`
@@ -74,6 +76,8 @@ export default function Home() {
         }
       } catch (error) {
         console.error("Failed to load messages:", error);
+      } finally {
+        setIsChatLoading(false);
       }
     };
 
@@ -188,34 +192,47 @@ export default function Home() {
   };
 
   return (
-    <div className="h-screen flex flex-col">
+    <div className="h-screen flex flex-col futuristic-bg overflow-hidden">
 
-      {/* Top Bar */}
-      <div className="h-14 flex items-center px-6 border-b border-[var(--border-color)]">
-        <button
-          onClick={() => setSidebarOpen(true)}
-          className="text-2xl"
-        >
-          ☰
-        </button>
+      {/* Glassmorphic Header */}
+      <header className="h-16 flex items-center justify-between px-6 border-b border-gray-900/50 backdrop-blur-md bg-black/20 sticky top-0 z-30 select-none">
+        <div className="flex items-center gap-4">
+          <button
+            onClick={() => setSidebarOpen(true)}
+            className="w-10 h-10 rounded-xl flex items-center justify-center bg-gray-900/50 border border-gray-800/80 hover:border-orange-500/40 text-lg hover:text-orange-400 hover:scale-105 active:scale-95 transition-all duration-300 shadow-md cursor-pointer"
+            title="Open Sidebar"
+          >
+            ☰
+          </button>
 
-        <div className="ml-6 font-semibold text-lg">
-          Rudra AI
+          <div className="flex items-center gap-2.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981] animate-pulse"></span>
+            <h1 className="font-extrabold text-sm sm:text-base tracking-wider bg-gradient-to-r from-white via-gray-100 to-gray-400 bg-clip-text text-transparent uppercase">
+              Rudra AI 2.0
+            </h1>
+          </div>
         </div>
-      </div>
 
-      {/* Main Chat */}
-      <div className="flex-1 flex flex-col">
-        <ChatArea messages={messages} loading={isAiResponding} />
+        {/* User Status Badge */}
+        <div className="flex items-center gap-3">
+          <div className="hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gray-950/60 border border-gray-800/50 text-[10px] font-bold text-orange-400 uppercase tracking-widest shadow-inner">
+            ⚡ PREMIUM ACCESS
+          </div>
+        </div>
+      </header>
+
+      {/* Main Chat Frame */}
+      <main className="flex-1 flex flex-col relative z-10 overflow-hidden">
+        <ChatArea messages={messages} loading={isAiResponding} isChatLoading={isChatLoading} />
         <ChatInput
           message={message}
           setMessage={setMessage}
           sendMessage={sendMessage}
           loading={isAiResponding}
         />
-      </div>
+      </main>
 
-      {/* Sidebar Drawer */}
+      {/* Sidebar Drawer Panel */}
       <Sidebar
         sidebarOpen={sidebarOpen}
         setSidebarOpen={setSidebarOpen}

@@ -235,3 +235,58 @@ body {
 .sound-wave-bar:nth-child(3) { animation-delay: 0.5s; }
 .sound-wave-bar:nth-child(4) { animation-delay: 0.2s; }
 .sound-wave-bar:nth-child(5) { animation-delay: 0.4s; }
+
+/* Custom Premium Sleek Webkit Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 9999px;
+  transition: all 0.3s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-color);
+  box-shadow: 0 0 10px var(--accent-glow);
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+/* Skeleton Shimmer Loading Effect */
+@keyframes shimmer-loader {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton-loading {
+  background: linear-gradient(90deg, rgba(31, 41, 55, 0.4) 25%, rgba(55, 65, 81, 0.7) 50%, rgba(31, 41, 55, 0.4) 75%);
+  background-size: 200% 100%;
+  animation: shimmer-loader 1.6s infinite linear;
+  border-radius: 12px;
+}
+
+/* Shimmer pulse glow */
+.shimmer-pulse {
+  animation: pulse 1.5s infinite ease-in-out;
+}
+
+/* Premium Card Scaling hover transitions */
+.hover-premium {
+  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.hover-premium:hover {
+  transform: translateY(-2px) scale(1.01);
+  border-color: rgba(249, 115, 22, 0.3);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4), 0 0 20px rgba(249, 115, 22, 0.05);
+}
