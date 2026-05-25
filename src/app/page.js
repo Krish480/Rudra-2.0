@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Sidebar from "./components/Sidebar";
-import ChatArea from "./components/ChatArea";
-import ChatInput from "./components/ChatInput";
+import Sidebar from "@/components/sidebar/Sidebar";
+import ChatArea from "@/components/chat/ChatArea";
+import ChatInput from "@/components/chat/ChatInput";
+import Header from "@/components/layout/Header";
 
 export default function Home() {
   const router = useRouter();
@@ -192,45 +193,24 @@ export default function Home() {
   };
 
   return (
-    <div className="h-screen flex flex-col futuristic-bg overflow-hidden">
+    <div className="h-screen w-screen relative futuristic-bg overflow-hidden bg-[var(--bg-main)]">
 
-      {/* Glassmorphic Header */}
-      <header className="h-16 flex items-center justify-between px-6 border-b border-gray-900/50 backdrop-blur-md bg-black/20 sticky top-0 z-30 select-none">
-        <div className="flex items-center gap-4">
-          <button
-            onClick={() => setSidebarOpen(true)}
-            className="w-10 h-10 rounded-xl flex items-center justify-center bg-gray-900/50 border border-gray-800/80 hover:border-orange-500/40 text-lg hover:text-orange-400 hover:scale-105 active:scale-95 transition-all duration-300 shadow-md cursor-pointer"
-            title="Open Sidebar"
-          >
-            ☰
-          </button>
-
-          <div className="flex items-center gap-2.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981] animate-pulse"></span>
-            <h1 className="font-extrabold text-sm sm:text-base tracking-wider bg-gradient-to-r from-white via-gray-100 to-gray-400 bg-clip-text text-transparent uppercase">
-              Rudra AI 2.0
-            </h1>
-          </div>
-        </div>
-
-        {/* User Status Badge */}
-        <div className="flex items-center gap-3">
-          <div className="hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gray-950/60 border border-gray-800/50 text-[10px] font-bold text-orange-400 uppercase tracking-widest shadow-inner">
-            ⚡ PREMIUM ACCESS
-          </div>
-        </div>
-      </header>
+      {/* Fixed Header */}
+      <Header setSidebarOpen={setSidebarOpen} />
 
       {/* Main Chat Frame */}
-      <main className="flex-1 flex flex-col relative z-10 overflow-hidden">
+      <main className="absolute inset-0 z-10 flex flex-col overflow-hidden">
+        {/* Scrollable messages container */}
         <ChatArea messages={messages} loading={isAiResponding} isChatLoading={isChatLoading} />
-        <ChatInput
-          message={message}
-          setMessage={setMessage}
-          sendMessage={sendMessage}
-          loading={isAiResponding}
-        />
       </main>
+
+      {/* Dedicated Fixed Bottom Input Dock */}
+      <ChatInput
+        message={message}
+        setMessage={setMessage}
+        sendMessage={sendMessage}
+        loading={isAiResponding}
+      />
 
       {/* Sidebar Drawer Panel */}
       <Sidebar

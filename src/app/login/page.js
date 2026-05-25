@@ -69,7 +69,7 @@ export default function LoginPage() {
               priority
             />
           </div>
-          <h1 className="text-3xl font-extrabold tracking-wider bg-gradient-to-r from-white via-gray-200 to-orange-400 bg-clip-text text-transparent">
+          <h1 className="text-3xl font-extrabold tracking-wider bg-gradient-to-r from-[var(--text-primary)] via-[var(--text-secondary)] to-orange-500 bg-clip-text text-transparent">
             RUDRA AI
           </h1>
           <p className="text-xs text-[var(--text-muted)] mt-1 tracking-widest uppercase">
@@ -93,7 +93,7 @@ export default function LoginPage() {
             <input
               type="text"
               autoComplete="username"
-              className="neo-input w-full px-4 py-3 rounded-xl text-sm focus:outline-none transition-all duration-300"
+              className="neo-input w-full px-4 py-3 rounded-xl text-sm focus:outline-none transition-all duration-300 bg-[var(--bg-input)] text-[var(--text-primary)] border-[var(--border-color)]"
               placeholder="Enter your username"
               value={username}
               onChange={(e) => {
@@ -113,7 +113,7 @@ export default function LoginPage() {
               <input
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
-                className="neo-input w-full pl-4 pr-12 py-3 rounded-xl text-sm focus:outline-none transition-all duration-300"
+                className="neo-input w-full pl-4 pr-12 py-3 rounded-xl text-sm focus:outline-none transition-all duration-300 bg-[var(--bg-input)] text-[var(--text-primary)] border-[var(--border-color)]"
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => {
@@ -126,7 +126,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white transition-colors"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
                 disabled={isLoading}
               >
                 {showPassword ? (

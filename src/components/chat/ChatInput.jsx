@@ -7,10 +7,10 @@ export default function ChatInput({ message, setMessage, sendMessage, loading })
     };
 
     return (
-        <div className="px-6 py-6 bg-gradient-to-t from-[#090d16] via-[#090d16]/90 to-transparent relative z-20 select-none">
+        <div className="fixed bottom-0 left-0 right-0 z-20 px-6 pt-4 pb-3 bg-gradient-to-t from-[var(--bg-main)] via-[var(--bg-main)]/95 to-transparent select-none">
             <div className="max-w-4xl mx-auto">
                 <div
-                    className="flex items-end gap-3 p-3.5 rounded-2xl shadow-xl transition-all duration-300 focus-within:border-orange-500/60 focus-within:shadow-[0_0_20px_rgba(249,115,22,0.1)] bg-[var(--bg-input)]/60 backdrop-blur-md border border-[var(--border-color)]"
+                    className="flex items-end gap-3 p-3.5 rounded-2xl shadow-xl transition-all duration-300 focus-within:border-[var(--accent-color)]/70 focus-within:shadow-[0_0_20px_var(--accent-glow)] bg-[var(--bg-input)] backdrop-blur-md border border-[var(--border-color)]"
                 >
                     {/* Textarea */}
                     <textarea
@@ -35,7 +35,7 @@ export default function ChatInput({ message, setMessage, sendMessage, loading })
                         className={`p-3 rounded-xl font-semibold transition-all duration-300 flex items-center justify-center shrink-0 cursor-pointer ${
                             loading || !message.trim()
                                 ? "opacity-25 cursor-not-allowed scale-100 bg-white/[0.03]"
-                                : "bg-[var(--accent-color)] hover:shadow-[0_0_15px_rgba(249,115,22,0.4)] hover:scale-[1.05] active:scale-[0.97]"
+                                : "bg-[var(--accent-color)] hover:shadow-[0_0_15px_var(--accent-glow)] hover:scale-[1.05] active:scale-[0.97]"
                         }`}
                         style={{
                             color: "#fff"
@@ -55,7 +55,7 @@ export default function ChatInput({ message, setMessage, sendMessage, loading })
                 </div>
 
                 {/* Small helper text */}
-                <div className="text-[10px] sm:text-xs text-[var(--text-muted)] tracking-wider mt-3 text-center uppercase select-none opacity-50 font-semibold">
+                <div className="text-[10px] sm:text-xs text-[var(--text-muted)] tracking-wider mt-2 text-center uppercase select-none opacity-50 font-semibold">
                   ⚡ Powered by Rudra 2.0 • Dynamic persistent memory active
                 </div>
             </div>

@@ -39,7 +39,7 @@ function highlightCode(code, lang) {
       );
     } else if (keyword) {
       tokens.push(
-        <span key={key++} className="text-orange-500 font-semibold">
+        <span key={key++} className="text-[var(--accent-color)] font-semibold">
           {text}
         </span>
       );
@@ -82,15 +82,15 @@ function CodeBlock({ code, language }) {
   };
 
   return (
-    <div className="my-4 rounded-xl border border-gray-800 bg-[#06090e] overflow-hidden shadow-lg select-text">
+    <div className="my-4 rounded-xl border border-[var(--border-color)] bg-[var(--bg-sidebar)] overflow-hidden shadow-lg select-text">
       {/* Code Header */}
-      <div className="flex items-center justify-between px-4 py-2.5 bg-[#0e131f] border-b border-gray-800 text-xs text-gray-400 font-mono">
-        <span className="font-semibold tracking-wider text-orange-400 uppercase">
+      <div className="flex items-center justify-between px-4 py-2.5 bg-black/25 border-b border-[var(--border-color)] text-xs text-[var(--text-muted)] font-mono">
+        <span className="font-semibold tracking-wider text-[var(--accent-color)] uppercase">
           {language || "code"}
         </span>
         <button
           onClick={handleCopy}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gray-850 hover:bg-gray-800 hover:text-white transition duration-200 cursor-pointer"
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition duration-200 cursor-pointer"
         >
           {copied ? (
             <>
@@ -102,7 +102,7 @@ function CodeBlock({ code, language }) {
           ) : (
             <>
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
               </svg>
               <span className="font-medium">Copy code</span>
             </>
@@ -111,8 +111,8 @@ function CodeBlock({ code, language }) {
       </div>
 
       {/* Code Content */}
-      <pre className="p-4 overflow-x-auto text-xs sm:text-sm font-mono leading-relaxed bg-[#090d16]/70">
-        <code className="block text-gray-200">
+      <pre className="p-4 overflow-x-auto text-xs sm:text-sm font-mono leading-relaxed bg-black/10">
+        <code className="block text-[var(--text-secondary)]">
           {highlightCode(code, language)}
         </code>
       </pre>
@@ -130,7 +130,7 @@ function renderParagraph(text) {
       return (
         <code
           key={index}
-          className="px-1.5 py-0.5 rounded-md bg-gray-900 text-orange-400 text-xs font-mono border border-gray-800 font-semibold"
+          className="px-1.5 py-0.5 rounded-md bg-[var(--bg-input)] text-[var(--accent-color)] text-xs font-mono border border-[var(--border-color)] font-semibold"
         >
           {part.slice(1, -1)}
         </code>
@@ -142,7 +142,7 @@ function renderParagraph(text) {
     return boldParts.map((bPart, bIndex) => {
       if (bPart.startsWith("**") && bPart.endsWith("**")) {
         return (
-          <strong key={bIndex} className="font-extrabold text-white">
+          <strong key={bIndex} className="font-extrabold text-[var(--text-primary)]">
             {bPart.slice(2, -2)}
           </strong>
         );
@@ -178,21 +178,21 @@ export default function MarkdownRenderer({ content }) {
 
           if (trimmed.startsWith("# ")) {
             return (
-              <h1 key={lIndex} className="text-2xl font-bold mt-4 mb-2 text-white border-b border-gray-800 pb-1">
+              <h1 key={lIndex} className="text-2xl font-bold mt-4 mb-2 text-[var(--text-primary)] border-b border-[var(--border-color)] pb-1">
                 {renderParagraph(trimmed.slice(2))}
               </h1>
             );
           }
           if (trimmed.startsWith("## ")) {
             return (
-              <h2 key={lIndex} className="text-xl font-bold mt-3.5 mb-2 text-white">
+              <h2 key={lIndex} className="text-xl font-bold mt-3.5 mb-2 text-[var(--text-primary)]">
                 {renderParagraph(trimmed.slice(3))}
               </h2>
             );
           }
           if (trimmed.startsWith("### ")) {
             return (
-              <h3 key={lIndex} className="text-lg font-bold mt-3 mb-1 text-white">
+              <h3 key={lIndex} className="text-lg font-bold mt-3 mb-1 text-[var(--text-primary)]">
                 {renderParagraph(trimmed.slice(4))}
               </h3>
             );
@@ -200,7 +200,7 @@ export default function MarkdownRenderer({ content }) {
           if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
             return (
               <ul key={lIndex} className="list-disc pl-5 my-1 space-y-1.5">
-                <li className="text-gray-300 text-sm leading-relaxed">
+                <li className="text-[var(--text-secondary)] text-sm leading-relaxed">
                   {renderParagraph(trimmed.slice(2))}
                 </li>
               </ul>
@@ -210,7 +210,7 @@ export default function MarkdownRenderer({ content }) {
             const dotIndex = trimmed.indexOf(".");
             return (
               <ol key={lIndex} className="list-decimal pl-5 my-1 space-y-1.5">
-                <li className="text-gray-300 text-sm leading-relaxed">
+                <li className="text-[var(--text-secondary)] text-sm leading-relaxed">
                   {renderParagraph(trimmed.slice(dotIndex + 2))}
                 </li>
               </ol>
@@ -221,7 +221,7 @@ export default function MarkdownRenderer({ content }) {
           }
 
           return (
-            <p key={lIndex} className="text-gray-300 text-sm leading-relaxed my-1">
+            <p key={lIndex} className="text-[var(--text-secondary)] text-sm leading-relaxed my-1">
               {renderParagraph(line)}
             </p>
           );

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import ThemeToggle from "./ThemeToggle";
+import ThemeToggle from "../theme/ThemeToggle";
 
 export default function Sidebar({
     sidebarOpen,
@@ -25,18 +25,18 @@ export default function Sidebar({
                 className={`fixed top-0 left-0 h-full w-72 z-50 transform transition-all duration-300 cubic-bezier(0.16, 1, 0.3, 1)
         ${sidebarOpen ? "translate-x-0 shadow-[5px_0_30px_rgba(0,0,0,0.5)]" : "-translate-x-full"}`}
                 style={{
-                    background: "rgba(5, 8, 14, 0.85)",
+                    background: "var(--bg-sidebar)",
                     backdropFilter: "blur(20px)",
                     WebkitBackdropFilter: "blur(20px)",
-                    borderRight: "1px solid var(--glass-border)"
+                    borderRight: "1px solid var(--border-color)"
                 }}
             >
                 <div className="flex flex-col h-full">
 
                     {/* Header */}
-                    <div className="p-6 border-b border-gray-900/50 flex items-center justify-between">
+                    <div className="p-6 border-b border-[var(--border-color)] flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                            <div className="relative w-9 h-9 drop-shadow-[0_0_8px_rgba(249,115,22,0.2)]">
+                            <div className="relative w-8 h-8 drop-shadow-[0_0_8px_var(--accent-glow)]">
                                 <Image
                                     src="/Rudra logo.png"
                                     fill
@@ -44,14 +44,14 @@ export default function Sidebar({
                                     alt="Rudra"
                                 />
                             </div>
-                            <h2 className="font-bold text-lg bg-gradient-to-r from-white via-gray-200 to-gray-400 bg-clip-text text-transparent tracking-wide">
+                            <h2 className="font-bold text-lg bg-gradient-to-r from-[var(--text-primary)] via-[var(--text-secondary)] to-[var(--text-primary)] bg-clip-text text-transparent tracking-wide select-none">
                                 Rudra AI
                             </h2>
                         </div>
 
                         <button
                             onClick={() => setSidebarOpen(false)}
-                            className="w-7 h-7 rounded-full flex items-center justify-center bg-gray-900/50 border border-gray-800 text-xs opacity-65 hover:opacity-100 hover:scale-105 active:scale-95 transition-all cursor-pointer"
+                            className="w-7 h-7 rounded-full flex items-center justify-center bg-black/20 border border-[var(--border-color)] text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
                         >
                             ✕
                         </button>
@@ -72,7 +72,7 @@ export default function Sidebar({
 
                     {/* Conversation History List */}
                     <div className="flex-1 px-4 overflow-y-auto text-xs space-y-1.5 scrollbar-thin">
-                        <div className="text-[10px] font-bold text-gray-500 uppercase tracking-widest px-3 mb-2">
+                        <div className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-widest px-3 mb-2">
                             Recent Chats
                         </div>
                         {conversations.length === 0 && (
@@ -93,11 +93,11 @@ export default function Sidebar({
                                     }}
                                     className={`relative p-3 rounded-xl cursor-pointer transition-all duration-300 flex items-center gap-2 group select-none hover:translate-x-1.5 ${
                                         isActive
-                                            ? "bg-gradient-to-r from-orange-500/10 to-orange-500/0 border-l-2 border-orange-500 text-white pl-4 shadow-sm"
-                                            : "hover:bg-white/[0.03] text-gray-400 hover:text-white border-l-2 border-transparent pl-3"
+                                            ? "bg-gradient-to-r from-[var(--accent-color)]/10 to-[var(--accent-color)]/0 border-l-2 border-[var(--accent-color)] text-[var(--text-primary)] pl-4 shadow-sm"
+                                            : "hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border-l-2 border-transparent pl-3"
                                     }`}
                                 >
-                                    <span className={`text-xs transition-colors duration-300 ${isActive ? "text-orange-400" : "text-gray-500 group-hover:text-gray-300"}`}>
+                                    <span className={`text-xs transition-colors duration-300 ${isActive ? "text-[var(--accent-color)]" : "text-[var(--text-muted)] group-hover:text-[var(--text-secondary)]"}`}>
                                         💬
                                     </span>
                                     <span className="truncate font-medium flex-1">
@@ -109,7 +109,7 @@ export default function Sidebar({
                     </div>
 
                     {/* Theme Toggle Footer */}
-                    <div className="p-6 border-t border-gray-900/50 bg-black/20">
+                    <div className="p-6 border-t border-[var(--border-color)] bg-black/5">
                         <ThemeToggle />
                     </div>
 

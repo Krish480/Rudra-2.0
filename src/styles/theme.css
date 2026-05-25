@@ -1,0 +1,53 @@
+/* ==========================================================================
+   CENTRALIZED THEME SYSTEM (SEMANTIC TOKENS)
+   ========================================================================== */
+
+:root {
+  /* DARK THEME TOKENS (Default) */
+  --bg-main: #090d16;
+  --bg-sidebar: #05080e;
+  --bg-header: rgba(9, 13, 22, 0.45);
+  --bg-card: #111827;
+  --bg-hover: rgba(255, 255, 255, 0.04);
+  --bg-input: rgba(31, 41, 55, 0.4);
+  
+  --text-primary: #ffffff;
+  --text-secondary: #d1d5db;
+  --text-muted: #9ca3af;
+  
+  --border-color: rgba(31, 41, 55, 0.6);
+  --accent-color: #f97316;
+  --accent-glow: rgba(249, 115, 22, 0.15);
+  
+  --glass-bg: rgba(17, 24, 39, 0.6);
+  --glass-border: rgba(255, 255, 255, 0.05);
+  
+  --bg-futuristic: radial-gradient(circle at 10% 20%, rgba(15, 23, 42, 1) 0%, rgba(9, 13, 22, 1) 90%);
+  --aura-opacity: 0.18;
+  --header-height: 72px;
+}
+
+:root.light {
+  /* LIGHT THEME TOKENS */
+  --bg-main: #f8fafc;
+  --bg-sidebar: #ffffff;
+  --bg-header: rgba(248, 250, 252, 0.65);
+  --bg-card: #ffffff;
+  --bg-hover: rgba(0, 0, 0, 0.03);
+  --bg-input: rgba(241, 245, 249, 0.8);
+  
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  
+  --border-color: rgba(226, 232, 240, 0.8);
+  --accent-color: #ea580c;
+  --accent-glow: rgba(234, 88, 12, 0.1);
+  
+  --glass-bg: rgba(255, 255, 255, 0.7);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  
+  --bg-futuristic: radial-gradient(circle at 10% 20%, rgba(248, 250, 252, 1) 0%, rgba(241, 245, 249, 1) 90%);
+  --aura-opacity: 0.04;
+  --header-height: 72px;
+}

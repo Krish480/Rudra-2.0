@@ -1,63 +1,65 @@
-import React, { useState, useEffect } from "react";
-import MarkdownRenderer from "./MarkdownRenderer.jsx";
+"use client";
 
-// Global references to manage active voice playback across ALL bubbles
+import React, { useState, useEffect } from "react";
+import MarkdownRenderer from "../markdown/MarkdownRenderer";
+
+// Stateless global locks to ensure only one voice can play simultaneously in the system
 let activeAudio = null;
 let stopActiveAudio = null;
 
 const MessageBubble = ({ role, content, isLatestAssistantMessage }) => {
     const [displayedContent, setDisplayedContent] = useState("");
     const [isStreaming, setIsStreaming] = useState(false);
-    const [audioState, setAudioState] = useState("idle"); // "idle" | "loading" | "playing" | "paused"
+    const [audioState, setAudioState] = useState("idle"); // "idle" | "loading" | "playing"
 
+    // Retrieve active auth token safely on client side
+    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+
+    /* ChatGPT Typewriter Streaming Effect */
     useEffect(() => {
-        // Stream only the latest assistant message for premium ChatGPT-like feel
-        if (role === "assistant" && isLatestAssistantMessage && content) {
+        if (role === "assistant" && isLatestAssistantMessage) {
             setIsStreaming(true);
-            let currentText = "";
-            const words = content.split(" ");
-            let i = 0;
             setDisplayedContent("");
 
-            const timer = setInterval(() => {
-                if (i < words.length) {
-                    currentText += (i === 0 ? "" : " ") + words[i];
-                    setDisplayedContent(currentText);
-                    i++;
+            const words = content.split(" ");
+            let currentWordIndex = 0;
+
+            const interval = setInterval(() => {
+                if (currentWordIndex < words.length) {
+                    setDisplayedContent((prev) => {
+                        const nextSpace = prev ? " " : "";
+                        return prev + nextSpace + words[currentWordIndex];
+                    });
+                    currentWordIndex++;
                 } else {
-                    clearInterval(timer);
+                    clearInterval(interval);
                     setIsStreaming(false);
                 }
-            }, 35); // 35ms per word is the sweet spot for smooth streaming
+            }, 60); // 60ms typewriter word pacing
 
-            return () => clearInterval(timer);
+            return () => clearInterval(interval);
         } else {
             setDisplayedContent(content);
             setIsStreaming(false);
         }
     }, [content, role, isLatestAssistantMessage]);
 
-    // Cleanup audio on unmount if this specific bubble's audio is playing
-    useEffect(() => {
-        return () => {
-            if (audioState === "playing" && stopActiveAudio) {
-                stopActiveAudio();
-            }
-        };
-    }, [audioState]);
-
+    // Handle voice playback triggers
     const handleVoiceClick = async () => {
-        const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
-        if (!token) return;
+        if (audioState === "loading") return;
 
         if (audioState === "playing") {
-            activeAudio?.pause();
-            setAudioState("paused");
+            if (stopActiveAudio) {
+                stopActiveAudio();
+            }
             return;
         }
 
-        if (audioState === "paused") {
-            activeAudio?.play();
+        if (activeAudio && audioState === "idle") {
+            if (stopActiveAudio) {
+                stopActiveAudio();
+            }
+            activeAudio.play();
             setAudioState("playing");
             return;
         }
@@ -110,29 +112,31 @@ const MessageBubble = ({ role, content, isLatestAssistantMessage }) => {
                 stopActiveAudio = null;
             };
 
-            await audio.play();
+            audio.play();
             setAudioState("playing");
 
         } catch (error) {
-            console.error("Speech playback error:", error);
+            console.error("Voice Generation Error:", error.message);
+            alert(`Voice Generation Failed: ${error.message}`);
             setAudioState("idle");
         }
     };
 
     return (
-        <div className={`flex items-start ${role === "user" ? "justify-end" : "justify-start"} animate-fade-in gap-3`}>
+        <div className={`flex items-start ${role === "user" ? "justify-end" : "justify-start"} animate-fade-in gap-3 select-text`}>
             {/* Assistant Avatar */}
             {role === "assistant" && (
-                <div className="w-8 h-8 rounded-full border border-orange-500/20 bg-[#0e131f] flex items-center justify-center shadow-md shrink-0">
-                    <span className="text-orange-400 font-extrabold text-xs tracking-wider">R</span>
+                <div className="w-8 h-8 rounded-full border border-[var(--border-color)] bg-[var(--bg-sidebar)] flex items-center justify-center shadow-md shrink-0 select-none">
+                    <span className="text-[var(--accent-color)] font-extrabold text-xs tracking-wider">R</span>
                 </div>
             )}
 
             <div
-                className={`max-w-2xl px-5 py-3.5 rounded-2xl text-sm leading-relaxed ${role === "user"
+                className={`max-w-2xl px-5 py-3.5 rounded-2xl text-sm leading-relaxed ${
+                    role === "user"
                         ? "bg-[var(--accent-color)] text-white shadow-md rounded-tr-xs"
-                        : "bg-[var(--bg-card)] border border-[var(--border-color)] text-gray-200 shadow-sm rounded-tl-xs"
-                    }`}
+                        : "bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-secondary)] shadow-sm rounded-tl-xs"
+                }`}
             >
                 {role === "user" ? (
                     <div className="whitespace-pre-wrap">{displayedContent}</div>
@@ -142,18 +146,18 @@ const MessageBubble = ({ role, content, isLatestAssistantMessage }) => {
 
                 {/* Blinking streaming cursor */}
                 {isStreaming && (
-                    <span className="inline-block w-1.5 h-3.5 bg-orange-400 ml-1 rounded-sm animate-pulse"></span>
+                    <span className="inline-block w-1.5 h-3.5 bg-[var(--accent-color)] ml-1 rounded-sm animate-pulse"></span>
                 )}
 
                 {/* Speaker Toggle and sound wave visualization (only for Assistant messages after typewriter finishes) */}
                 {role === "assistant" && !isStreaming && (
-                    <div className="flex items-center gap-2 mt-2 pt-2 border-t border-gray-800/40 select-none">
+                    <div className="flex items-center gap-2 mt-2 pt-2 border-t border-[var(--border-color)] select-none">
                         <button
                             onClick={handleVoiceClick}
                             className={`flex items-center justify-center p-1.5 rounded-lg transition-all duration-300 ${
                                 audioState === "playing"
-                                    ? "bg-orange-500/10 text-orange-400"
-                                    : "hover:bg-gray-850 text-gray-400 hover:text-white"
+                                    ? "bg-[var(--accent-color)]/10 text-[var(--accent-color)]"
+                                    : "hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                             }`}
                             title={
                                 audioState === "loading"
@@ -165,12 +169,12 @@ const MessageBubble = ({ role, content, isLatestAssistantMessage }) => {
                             disabled={audioState === "loading"}
                         >
                             {audioState === "loading" ? (
-                                <svg className="animate-spin h-3.5 w-3.5 text-orange-400" fill="none" viewBox="0 0 24 24">
+                                <svg className="animate-spin h-3.5 w-3.5 text-[var(--accent-color)]" fill="none" viewBox="0 0 24 24">
                                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                                 </svg>
                             ) : audioState === "playing" ? (
-                                <svg className="w-3.5 h-3.5 text-orange-400 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <svg className="w-3.5 h-3.5 text-[var(--accent-color)] animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                                 </svg>
                             ) : (
@@ -188,7 +192,7 @@ const MessageBubble = ({ role, content, isLatestAssistantMessage }) => {
                                 <span className="sound-wave-bar"></span>
                                 <span className="sound-wave-bar"></span>
                                 <span className="sound-wave-bar"></span>
-                                <span className="text-[10px] text-orange-400 font-bold uppercase tracking-widest pl-1.5 shimmer-pulse">
+                                <span className="text-[10px] text-[var(--accent-color)] font-bold uppercase tracking-widest pl-1.5 shimmer-pulse">
                                     Speaking
                                 </span>
                             </div>
@@ -199,8 +203,8 @@ const MessageBubble = ({ role, content, isLatestAssistantMessage }) => {
 
             {/* User Avatar */}
             {role === "user" && (
-                <div className="w-8 h-8 rounded-full border border-gray-800 bg-gray-900 flex items-center justify-center shadow-md shrink-0">
-                    <span className="text-gray-400 font-semibold text-xs">U</span>
+                <div className="w-8 h-8 rounded-full border border-[var(--border-color)] bg-[var(--bg-sidebar)] flex items-center justify-center shadow-md shrink-0 select-none">
+                    <span className="text-[var(--text-muted)] font-semibold text-xs">U</span>
                 </div>
             )}
         </div>
