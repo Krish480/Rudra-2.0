@@ -119,11 +119,74 @@ export async function POST(req) {
             return NextResponse.json({ message: "Conversation not found or unauthorized access" }, { status: 403 });
         }
 
+        // Check if this is the first message in this conversation
+        const [existingMsgs] = await pool.query(
+            "SELECT id FROM messages WHERE conversation_id = ? LIMIT 1",
+            [conversationId]
+        );
+        const isFirstMessage = existingMsgs.length === 0;
+
+        let generatedTitle = null;
+        if (isFirstMessage) {
+            try {
+                const response = await axios.post(
+                    "https://openrouter.ai/api/v1/chat/completions",
+                    {
+                        model: "openrouter/free",
+                        messages: [
+                            {
+                                role: "system",
+                                content: `You are a conversation title generator. Analyze the user's message and generate a highly clean, short, professional title.
+                                Follow these rules:
+                                1. Maximum 4 to 5 words (30-40 characters).
+                                2. Do NOT use quotes, emojis, or punctuation.
+                                3. Use standard Title Case.
+                                4. Output ONLY the raw title text. Do not explain.`
+                            },
+                            { role: "user", content: message }
+                        ]
+                    },
+                    {
+                        headers: {
+                            Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+                            "Content-Type": "application/json",
+                            "HTTP-Referer": "http://localhost:3000",
+                            "X-Title": "Rudra 2.0"
+                        },
+                        timeout: 5000
+                    }
+                );
+
+                generatedTitle = response.data.choices[0].message.content.trim();
+                generatedTitle = generatedTitle.replace(/^["']|["']$/g, "").replace(/`/g, "").trim();
+                if (generatedTitle.length > 50) generatedTitle = generatedTitle.substring(0, 47) + "...";
+                
+                // Update title in DB
+                await pool.query(
+                    "UPDATE conversations SET title = ? WHERE id = ?",
+                    [generatedTitle, conversationId]
+                );
+            } catch (titleError) {
+                console.error("Title generation failed, using fallback:", titleError.message);
+                generatedTitle = message.trim().substring(0, 30);
+                if (message.length > 30) generatedTitle += "...";
+                try {
+                    await pool.query(
+                        "UPDATE conversations SET title = ? WHERE id = ?",
+                        [generatedTitle, conversationId]
+                    );
+                } catch (dbErr) {
+                    console.error("Fallback title update failed:", dbErr);
+                }
+            }
+        }
+
         // Save user message
         await pool.query(
             "INSERT INTO messages (user_id, role, content, conversation_id) VALUES (?, ?, ?, ?)",
             [decoded.id, "user", message, conversationId]
         );
+
 
         // Run memory extraction asynchronously in the background so it doesn't delay chat latency
         extractAndSaveMemory(decoded.id, message);
@@ -201,7 +264,7 @@ Ensure you remember these user preferences, goals, and interests, referencing th
             [decoded.id, "assistant", aiReply, conversationId]
         );
 
-        return NextResponse.json({ reply: aiReply });
+        return NextResponse.json({ reply: aiReply, title: generatedTitle });
 
     } catch (error) {
         console.error("Chat Server Error:", error);

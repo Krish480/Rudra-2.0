@@ -17,21 +17,34 @@ export default function Home() {
   const [isAiResponding, setIsAiResponding] = useState(false);
   const [isChatLoading, setIsChatLoading] = useState(false);
 
-  const token =
-    typeof window !== "undefined"
-      ? localStorage.getItem("token")
-      : null;
+  const [token, setToken] = useState(null);
+  const [isTokenChecked, setIsTokenChecked] = useState(false);
+
+  /* Set Token on Mount (avoids Next.js hydration mismatches) */
+  useEffect(() => {
+    const handleAuthChange = () => {
+      if (typeof window !== "undefined") {
+        const storedToken = localStorage.getItem("token");
+        setToken(storedToken);
+        setIsTokenChecked(true);
+      }
+    };
+
+    handleAuthChange();
+    window.addEventListener("auth-change", handleAuthChange);
+    return () => window.removeEventListener("auth-change", handleAuthChange);
+  }, []);
 
   /* Redirect if not logged in */
   useEffect(() => {
-    if (!token) {
+    if (isTokenChecked && !token) {
       router.push("/login");
     }
-  }, [token, router]);
+  }, [token, isTokenChecked, router]);
 
   /* Load Conversations */
   useEffect(() => {
-    if (!token) return;
+    if (!isTokenChecked || !token) return;
 
     const fetchConversations = async () => {
       try {
@@ -54,36 +67,39 @@ export default function Home() {
     };
 
     fetchConversations();
-  }, [token, router]);
+  }, [token, isTokenChecked, router]);
+
+  /* Fetch Messages for a given conversation ID */
+  const fetchMessages = async (id) => {
+    if (!id || !token) return;
+    try {
+      setIsChatLoading(true);
+      setMessages([]); // Clear previous messages immediately to avoid screen flashes
+      const res = await fetch(`/api/messages/${id}`, {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setMessages(data);
+      } else if (res.status === 401 || res.status === 403) {
+        localStorage.removeItem("token");
+        router.push("/login");
+      }
+    } catch (error) {
+      console.error("Failed to load messages:", error);
+    } finally {
+      setIsChatLoading(false);
+    }
+  };
 
   /* Load Messages When Chat Changes */
   useEffect(() => {
-    if (!activeConversation || !token) return;
-
-    const fetchMessages = async () => {
-      try {
-        setIsChatLoading(true);
-        const res = await fetch(`/api/messages/${activeConversation}`, {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setMessages(data);
-        } else if (res.status === 401 || res.status === 403) {
-          localStorage.removeItem("token");
-          router.push("/login");
-        }
-      } catch (error) {
-        console.error("Failed to load messages:", error);
-      } finally {
-        setIsChatLoading(false);
-      }
-    };
-
-    fetchMessages();
-  }, [activeConversation, token, router]);
+    if (isTokenChecked && token && activeConversation) {
+      fetchMessages(activeConversation);
+    }
+  }, [activeConversation, token, isTokenChecked]);
 
   /* Create New Chat manually */
   const createNewChat = async () => {
@@ -117,6 +133,7 @@ export default function Home() {
   /* Load Selected Conversation */
   const loadConversation = (id) => {
     setActiveConversation(id);
+    fetchMessages(id); // Immediately fetch messages using clicked ID directly (prevents React stale state lag)
   };
 
   /* Send Message */
@@ -183,6 +200,13 @@ export default function Home() {
         ...prev,
         { role: "assistant", content: data.reply }
       ]);
+
+      // Instantly update sidebar title if a new title was generated
+      if (data.title) {
+        setConversations(prev =>
+          prev.map(c => (c.id === conversationId ? { ...c, title: data.title } : c))
+        );
+      }
 
     } catch (error) {
       console.error("Send Message Error:", error);
