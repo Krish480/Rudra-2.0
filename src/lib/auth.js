@@ -1,8 +1,9 @@
 import jwt from "jsonwebtoken";
+import config from "@/lib/config";
 
 export function verifyToken(token) {
   try {
-    return jwt.verify(token, process.env.JWT_SECRET);
+    return jwt.verify(token, config.jwt.secret);
   } catch (error) {
     return null;
   }

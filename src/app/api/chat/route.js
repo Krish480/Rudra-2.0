@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import axios from "axios";
 import pool from "@/lib/db";
 import { verifyToken } from "@/lib/auth";
+import config from "@/lib/config";
 
 // Asynchronous Background Memory Extraction
 async function extractAndSaveMemory(userId, userMessage) {
@@ -26,7 +27,7 @@ async function extractAndSaveMemory(userId, userMessage) {
             },
             {
                 headers: {
-                    Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+                    Authorization: `Bearer ${config.openRouter.apiKey}`,
                     "Content-Type": "application/json",
                     "HTTP-Referer": "http://localhost:3000",
                     "X-Title": "Rudra 2.0"
@@ -148,7 +149,7 @@ export async function POST(req) {
                     },
                     {
                         headers: {
-                            Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+                            Authorization: `Bearer ${config.openRouter.apiKey}`,
                             "Content-Type": "application/json",
                             "HTTP-Referer": "http://localhost:3000",
                             "X-Title": "Rudra 2.0"
@@ -233,7 +234,7 @@ Ensure you remember these user preferences, goals, and interests, referencing th
                 },
                 {
                     headers: {
-                        Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+                        Authorization: `Bearer ${config.openRouter.apiKey}`,
                         "Content-Type": "application/json",
                         "HTTP-Referer": "http://localhost:3000",
                         "X-Title": "Rudra 2.0"

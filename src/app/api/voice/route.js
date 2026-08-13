@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { ElevenLabsClient } from "elevenlabs";
 import { verifyToken } from "@/lib/auth";
+import config from "@/lib/config";
 
 const client = new ElevenLabsClient({
-    apiKey: process.env.ELEVENLABS_API_KEY
+    apiKey: config.elevenLabs.apiKey
 });
 
 export async function POST(req) {
@@ -30,7 +31,7 @@ export async function POST(req) {
         // Retrieve available voices dynamically to bypass voice-library/premade deprecations and account restrictions!
         const voicesResponse = await fetch("https://api.elevenlabs.io/v1/voices", {
             headers: {
-                "xi-api-key": process.env.ELEVENLABS_API_KEY
+                "xi-api-key": config.elevenLabs.apiKey
             }
         });
 
@@ -51,7 +52,7 @@ export async function POST(req) {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
-                    "xi-api-key": process.env.ELEVENLABS_API_KEY
+                    "xi-api-key": config.elevenLabs.apiKey
                 },
                 body: JSON.stringify({
                     text: text,
