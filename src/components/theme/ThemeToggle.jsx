@@ -1,23 +1,35 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useSyncExternalStore } from "react";
+
+function subscribe(callback) {
+    window.addEventListener("storage", callback);
+    window.addEventListener("theme-change", callback);
+    return () => {
+        window.removeEventListener("storage", callback);
+        window.removeEventListener("theme-change", callback);
+    };
+}
+
+function getSnapshot() {
+    return localStorage.getItem("theme") || "dark";
+}
+
+function getServerSnapshot() {
+    return "dark";
+}
 
 export default function ThemeToggle() {
-    const [theme, setTheme] = useState("dark");
+    const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
     useEffect(() => {
-        const savedTheme = localStorage.getItem("theme");
-        if (savedTheme) {
-            document.documentElement.classList.toggle("light", savedTheme === "light");
-            setTheme(savedTheme);
-        }
-    }, []);
+        document.documentElement.classList.toggle("light", theme === "light");
+    }, [theme]);
 
     const toggleTheme = () => {
         const newTheme = theme === "dark" ? "light" : "dark";
-        document.documentElement.classList.toggle("light", newTheme === "light");
         localStorage.setItem("theme", newTheme);
-        setTheme(newTheme);
+        window.dispatchEvent(new Event("theme-change"));
     };
 
     return (

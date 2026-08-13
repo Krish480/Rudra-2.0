@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Sidebar from "@/components/sidebar/Sidebar";
 import ChatArea from "@/components/chat/ChatArea";
@@ -70,7 +70,7 @@ export default function Home() {
   }, [token, isTokenChecked, router]);
 
   /* Fetch Messages for a given conversation ID */
-  const fetchMessages = async (id) => {
+  const fetchMessages = useCallback(async (id) => {
     if (!id || !token) return;
     try {
       setIsChatLoading(true);
@@ -92,14 +92,14 @@ export default function Home() {
     } finally {
       setIsChatLoading(false);
     }
-  };
+  }, [token, router]);
 
   /* Load Messages When Chat Changes */
   useEffect(() => {
     if (isTokenChecked && token && activeConversation) {
       fetchMessages(activeConversation);
     }
-  }, [activeConversation, token, isTokenChecked]);
+  }, [activeConversation, token, isTokenChecked, fetchMessages]);
 
   /* Create New Chat manually */
   const createNewChat = async () => {
