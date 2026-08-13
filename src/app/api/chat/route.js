@@ -5,6 +5,7 @@ import axios from "axios";
 import pool from "@/lib/db";
 import { authenticateRequest } from "@/lib/auth";
 import config from "@/lib/config";
+import { parseJsonBody, validateString, validatePositiveInt } from "@/lib/validation";
 
 // Asynchronous Background Memory Extraction
 async function extractAndSaveMemory(userId, userMessage) {
@@ -78,16 +79,25 @@ export async function POST(req) {
         }
         const decoded = auth.decoded;
 
-        const { message, conversationId } = await req.json();
+        const userId = validatePositiveInt(decoded.id);
+        if (!userId) {
+            return NextResponse.json({ message: "Invalid user token identity" }, { status: 401 });
+        }
+
+        const { data, errorResponse } = await parseJsonBody(req);
+        if (errorResponse) return errorResponse;
+
+        const message = validateString(data.message, { minLength: 1, maxLength: 4000 });
+        const conversationId = validatePositiveInt(data.conversationId);
 
         if (!message || !conversationId) {
-            return NextResponse.json({ message: "Message and Conversation ID are required" }, { status: 400 });
+            return NextResponse.json({ message: "Valid message (max 4000 characters) and Conversation ID are required" }, { status: 400 });
         }
 
         // Verify conversation ownership
         const [conversations] = await pool.query(
-            "SELECT * FROM conversations WHERE id = ? AND user_id = ?",
-            [conversationId, decoded.id]
+            "SELECT id FROM conversations WHERE id = ? AND user_id = ?",
+            [conversationId, userId]
         );
 
         if (conversations.length === 0) {
@@ -159,17 +169,17 @@ export async function POST(req) {
         // Save user message
         await pool.query(
             "INSERT INTO messages (user_id, role, content, conversation_id) VALUES (?, ?, ?, ?)",
-            [decoded.id, "user", message, conversationId]
+            [userId, "user", message, conversationId]
         );
 
 
         // Run memory extraction asynchronously in the background so it doesn't delay chat latency
-        extractAndSaveMemory(decoded.id, message);
+        extractAndSaveMemory(userId, message);
 
         // Fetch User's memories to inject into system prompt
         const [memories] = await pool.query(
             "SELECT memory_type, content FROM memories WHERE user_id = ?",
-            [decoded.id]
+            [userId]
         );
 
         let memoriesContext = "";
@@ -236,7 +246,7 @@ Ensure you remember these user preferences, goals, and interests, referencing th
         // Save AI reply linked with the conversation_id
         await pool.query(
             "INSERT INTO messages (user_id, role, content, conversation_id) VALUES (?, ?, ?, ?)",
-            [decoded.id, "assistant", aiReply, conversationId]
+            [userId, "assistant", aiReply, conversationId]
         );
 
         return NextResponse.json({ reply: aiReply, title: generatedTitle });

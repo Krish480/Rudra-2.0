@@ -1,0 +1,64 @@
+/**
+ * Request Validation & Error Hardening Helpers
+ * Rudra 2.0
+ */
+
+import { NextResponse } from "next/server";
+
+/**
+ * Safely parses JSON from a request body.
+ * Catches SyntaxError (malformed JSON or empty body) and returns a standard 400 response.
+ *
+ * @param {Request} req
+ * @returns {Promise<{ data?: object, errorResponse?: NextResponse }>}
+ */
+export async function parseJsonBody(req) {
+  try {
+    const data = await req.json();
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      return {
+        errorResponse: NextResponse.json(
+          { message: "Invalid JSON payload: Expected a JSON object" },
+          { status: 400 }
+        ),
+      };
+    }
+    return { data };
+  } catch (err) {
+    return {
+      errorResponse: NextResponse.json(
+        { message: "Invalid or malformed JSON payload" },
+        { status: 400 }
+      ),
+    };
+  }
+}
+
+/**
+ * Validates a positive integer ID.
+ * Returns positive integer or null if invalid.
+ *
+ * @param {any} value
+ * @returns {number | null}
+ */
+export function validatePositiveInt(value) {
+  if (value === null || value === undefined) return null;
+  const num = Number(value);
+  if (!Number.isInteger(num) || num <= 0) return null;
+  return num;
+}
+
+/**
+ * Validates string input type, trimming, and bounds.
+ * Returns trimmed string or null if invalid.
+ *
+ * @param {any} value
+ * @param {{ minLength?: number, maxLength?: number }} options
+ * @returns {string | null}
+ */
+export function validateString(value, { minLength = 1, maxLength = Infinity } = {}) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (trimmed.length < minLength || trimmed.length > maxLength) return null;
+  return trimmed;
+}

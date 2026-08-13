@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ElevenLabsClient } from "elevenlabs";
 import { authenticateRequest } from "@/lib/auth";
 import config from "@/lib/config";
+import { parseJsonBody, validateString, validatePositiveInt } from "@/lib/validation";
 
 const client = new ElevenLabsClient({
     apiKey: config.elevenLabs.apiKey
@@ -15,10 +16,17 @@ export async function POST(req) {
         }
         const decoded = auth.decoded;
 
-        const { text } = await req.json();
+        const userId = validatePositiveInt(decoded.id);
+        if (!userId) {
+            return NextResponse.json({ message: "Invalid user token identity" }, { status: 401 });
+        }
 
+        const { data, errorResponse } = await parseJsonBody(req);
+        if (errorResponse) return errorResponse;
+
+        const text = validateString(data.text, { minLength: 1, maxLength: 2000 });
         if (!text) {
-            return NextResponse.json({ message: "Text required for voice generation" }, { status: 400 });
+            return NextResponse.json({ message: "Valid text (max 2000 characters) is required for voice generation" }, { status: 400 });
         }
 
         // Retrieve available voices dynamically to bypass voice-library/premade deprecations and account restrictions!
@@ -57,8 +65,10 @@ export async function POST(req) {
         if (!response.ok) {
             const errorDetails = await response.json().catch(() => ({}));
             console.error("ElevenLabs API Response Error details:", errorDetails);
-            const errMsg = errorDetails?.detail?.message || `ElevenLabs API error (Status: ${response.status}).`;
-            throw new Error(errMsg);
+            return NextResponse.json(
+                { message: "Voice generation service failed. Please try again later." },
+                { status: 502 }
+            );
         }
 
         const audioBuffer = await response.arrayBuffer();
@@ -70,7 +80,7 @@ export async function POST(req) {
         });
 
     } catch (error) {
-        console.error("Voice Generation Error:", error);
-        return NextResponse.json({ message: error.message || "Voice service error." }, { status: 500 });
+        console.error("Voice Generation Error:", error.message || error);
+        return NextResponse.json({ message: "Failed to process voice request. Please try again later." }, { status: 500 });
     }
 }

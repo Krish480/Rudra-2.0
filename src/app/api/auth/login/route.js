@@ -3,12 +3,17 @@ import pool from "@/lib/db";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import config from "@/lib/config";
+import { parseJsonBody, validateString } from "@/lib/validation";
 
 export async function POST(req) {
   try {
-    const { username, password } = await req.json();
+    const { data, errorResponse } = await parseJsonBody(req);
+    if (errorResponse) return errorResponse;
 
-    if (!username || !password) {
+    const username = validateString(data.username, { minLength: 1, maxLength: 255 });
+    const password = typeof data.password === "string" ? data.password : null;
+
+    if (!username || !password || password.length === 0 || password.length > 1024) {
       return NextResponse.json(
         { message: "All fields are required" },
         { status: 400 }
@@ -16,7 +21,7 @@ export async function POST(req) {
     }
 
     const [users] = await pool.query(
-      "SELECT * FROM users WHERE username = ?",
+      "SELECT id, username, password FROM users WHERE username = ?",
       [username]
     );
 
@@ -50,9 +55,9 @@ export async function POST(req) {
     );
 
   } catch (error) {
-    console.error(error);
+    console.error("Login API Error:", error);
     return NextResponse.json(
-      { message: "Server error" },
+      { message: "An unexpected server error occurred." },
       { status: 500 }
     );
   }

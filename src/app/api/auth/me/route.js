@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { authenticateRequest } from "@/lib/auth";
+import { validatePositiveInt } from "@/lib/validation";
 
 export async function GET(req) {
     try {
@@ -10,10 +11,15 @@ export async function GET(req) {
         }
         const decoded = auth.decoded;
 
+        const userId = validatePositiveInt(decoded.id);
+        if (!userId) {
+            return NextResponse.json({ message: "Invalid user token identity" }, { status: 401 });
+        }
+
         // Fetch user basic info
         const [users] = await pool.query(
             "SELECT id, username, created_at FROM users WHERE id = ?",
-            [decoded.id]
+            [userId]
         );
 
         if (users.length === 0) {
@@ -25,7 +31,7 @@ export async function GET(req) {
         // Fetch count of total conversations
         const [convCount] = await pool.query(
             "SELECT COUNT(*) as total FROM conversations WHERE user_id = ?",
-            [decoded.id]
+            [userId]
         );
 
         return NextResponse.json({

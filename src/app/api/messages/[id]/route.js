@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { authenticateRequest } from "@/lib/auth";
+import { validatePositiveInt } from "@/lib/validation";
 
 export async function GET(req, { params }) {
     try {
@@ -10,31 +11,36 @@ export async function GET(req, { params }) {
         }
         const decoded = auth.decoded;
 
-        const conversationId = params.id;
+        const userId = validatePositiveInt(decoded.id);
+        if (!userId) {
+            return NextResponse.json({ message: "Invalid user token identity" }, { status: 401 });
+        }
 
+        const conversationId = validatePositiveInt(params.id);
         if (!conversationId) {
-            return NextResponse.json({ message: "Conversation ID required" }, { status: 400 });
+            return NextResponse.json({ message: "Invalid conversation ID" }, { status: 400 });
         }
 
         // Verify conversation ownership
         const [conversations] = await pool.query(
-            "SELECT * FROM conversations WHERE id = ? AND user_id = ?",
-            [conversationId, decoded.id]
+            "SELECT id FROM conversations WHERE id = ? AND user_id = ?",
+            [conversationId, userId]
         );
 
         if (conversations.length === 0) {
             return NextResponse.json({ message: "Conversation not found or unauthorized access" }, { status: 403 });
         }
 
-        const [rows] = await pool.query(
-            "SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at ASC",
+        // Fetch messages for authorized conversation
+        const [messages] = await pool.query(
+            "SELECT id, role, content, created_at FROM messages WHERE conversation_id = ? ORDER BY created_at ASC",
             [conversationId]
         );
 
-        return NextResponse.json(rows);
+        return NextResponse.json(messages);
 
     } catch (error) {
-        console.error("Fetch Messages Error:", error);
-        return NextResponse.json({ message: "An unexpected server error occurred." }, { status: 500 });
+        console.error("Get Messages API Error:", error);
+        return NextResponse.json({ message: "Failed to fetch messages" }, { status: 500 });
     }
 }
