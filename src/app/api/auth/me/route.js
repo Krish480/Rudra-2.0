@@ -1,24 +1,14 @@
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
-import { verifyToken } from "@/lib/auth";
+import { authenticateRequest } from "@/lib/auth";
 
 export async function GET(req) {
     try {
-        const authHeader = req.headers.get("authorization");
-        if (!authHeader) {
-            return NextResponse.json({ message: "No token provided" }, { status: 401 });
+        const auth = authenticateRequest(req);
+        if (auth.error) {
+            return NextResponse.json({ message: auth.error }, { status: auth.status });
         }
-
-        const tokenParts = authHeader.split(" ");
-        if (tokenParts.length !== 2 || tokenParts[0].toLowerCase() !== "bearer") {
-            return NextResponse.json({ message: "Malformed authorization header" }, { status: 401 });
-        }
-
-        const token = tokenParts[1];
-        const decoded = verifyToken(token);
-        if (!decoded) {
-            return NextResponse.json({ message: "Invalid or expired token" }, { status: 401 });
-        }
+        const decoded = auth.decoded;
 
         // Fetch user basic info
         const [users] = await pool.query(

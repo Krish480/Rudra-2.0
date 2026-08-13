@@ -1,21 +1,14 @@
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
-import { verifyToken } from "@/lib/auth";
+import { authenticateRequest } from "@/lib/auth";
 
 export async function GET(req, { params }) {
     try {
-        const authHeader = req.headers.get("authorization");
-
-        if (!authHeader) {
-            return NextResponse.json({ message: "No token provided" }, { status: 401 });
+        const auth = authenticateRequest(req);
+        if (auth.error) {
+            return NextResponse.json({ message: auth.error }, { status: auth.status });
         }
-
-        const token = authHeader.split(" ")[1];
-        const decoded = verifyToken(token);
-
-        if (!decoded) {
-            return NextResponse.json({ message: "Invalid token" }, { status: 401 });
-        }
+        const decoded = auth.decoded;
 
         const conversationId = params.id;
 
