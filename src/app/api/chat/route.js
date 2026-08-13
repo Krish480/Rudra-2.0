@@ -97,19 +97,6 @@ export async function POST(req) {
             return NextResponse.json({ message: "Message and Conversation ID are required" }, { status: 400 });
         }
 
-        // Initialize memories table if it does not exist (robust automated startup helper)
-        await pool.query(`
-            CREATE TABLE IF NOT EXISTS memories (
-                id INT AUTO_INCREMENT PRIMARY KEY,
-                user_id INT NOT NULL,
-                memory_type VARCHAR(100) NOT NULL,
-                content TEXT NOT NULL,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-        `);
-
         // Verify conversation ownership
         const [conversations] = await pool.query(
             "SELECT * FROM conversations WHERE id = ? AND user_id = ?",
