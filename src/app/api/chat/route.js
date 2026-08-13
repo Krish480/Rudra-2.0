@@ -47,28 +47,22 @@ async function extractAndSaveMemory(userId, userMessage) {
         const extracted = JSON.parse(content);
 
         if (Array.isArray(extracted) && extracted.length > 0) {
-            for (const item of extracted) {
-                if (['name', 'goal', 'interest', 'topic', 'preference'].includes(item.type) && item.content) {
-                    // Check if memory type already exists for the user
-                    const [existing] = await pool.query(
-                        "SELECT * FROM memories WHERE user_id = ? AND memory_type = ?",
-                        [userId, item.type]
-                    );
+            const ALLOWED_TYPES = ['name', 'goal', 'interest', 'topic', 'preference'];
 
-                    if (existing.length > 0) {
-                        // Update existing memory
-                        await pool.query(
-                            "UPDATE memories SET content = ? WHERE user_id = ? AND memory_type = ?",
-                            [item.content, userId, item.type]
-                        );
-                    } else {
-                        // Insert new memory
-                        await pool.query(
-                            "INSERT INTO memories (user_id, memory_type, content) VALUES (?, ?, ?)",
-                            [userId, item.type, item.content]
-                        );
-                    }
+            for (const item of extracted) {
+                if (!ALLOWED_TYPES.includes(item.type) || !item.content) {
+                    continue;
                 }
+
+                // Atomic upsert: if (user_id, memory_type) already exists, update content only.
+                // user_id is always the authenticated user's id — never taken from the LLM payload.
+                await pool.query(
+                    `INSERT INTO memories (user_id, memory_type, content)
+                     VALUES (?, ?, ?)
+                     ON DUPLICATE KEY UPDATE
+                         content = VALUES(content)`,
+                    [userId, item.type, item.content]
+                );
             }
         }
     } catch (e) {
