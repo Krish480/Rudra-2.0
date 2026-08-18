@@ -17,48 +17,46 @@ export default function Home() {
   const [isAiResponding, setIsAiResponding] = useState(false);
   const [isChatLoading, setIsChatLoading] = useState(false);
 
-  const [token, setToken] = useState(null);
-  const [isTokenChecked, setIsTokenChecked] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAuthChecked, setIsAuthChecked] = useState(false);
 
-  /* Set Token on Mount (avoids Next.js hydration mismatches) */
+  /* Verify authentication via /api/auth/me (HttpOnly cookie sent automatically) */
   useEffect(() => {
-    const handleAuthChange = () => {
-      if (typeof window !== "undefined") {
-        const storedToken = localStorage.getItem("token");
-        setToken(storedToken);
-        setIsTokenChecked(true);
+    const checkAuth = async () => {
+      try {
+        const res = await fetch("/api/auth/me");
+        if (res.ok) {
+          setIsAuthenticated(true);
+        } else {
+          setIsAuthenticated(false);
+          router.push("/login");
+        }
+      } catch (error) {
+        console.error("Auth check failed:", error);
+        setIsAuthenticated(false);
+        router.push("/login");
+      } finally {
+        setIsAuthChecked(true);
       }
     };
 
-    handleAuthChange();
-    window.addEventListener("auth-change", handleAuthChange);
-    return () => window.removeEventListener("auth-change", handleAuthChange);
-  }, []);
-
-  /* Redirect if not logged in */
-  useEffect(() => {
-    if (isTokenChecked && !token) {
-      router.push("/login");
-    }
-  }, [token, isTokenChecked, router]);
+    checkAuth();
+    window.addEventListener("auth-change", checkAuth);
+    return () => window.removeEventListener("auth-change", checkAuth);
+  }, [router]);
 
   /* Load Conversations */
   useEffect(() => {
-    if (!isTokenChecked || !token) return;
+    if (!isAuthChecked || !isAuthenticated) return;
 
     const fetchConversations = async () => {
       try {
-        const res = await fetch("/api/conversations", {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        });
+        const res = await fetch("/api/conversations");
 
         if (res.ok) {
           const data = await res.json();
           setConversations(data);
         } else if (res.status === 401 || res.status === 403) {
-          localStorage.removeItem("token");
           router.push("/login");
         }
       } catch (error) {
@@ -67,24 +65,19 @@ export default function Home() {
     };
 
     fetchConversations();
-  }, [token, isTokenChecked, router]);
+  }, [isAuthenticated, isAuthChecked, router]);
 
   /* Fetch Messages for a given conversation ID */
   const fetchMessages = useCallback(async (id) => {
-    if (!id || !token) return;
+    if (!id || !isAuthenticated) return;
     try {
       setIsChatLoading(true);
       setMessages([]); // Clear previous messages immediately to avoid screen flashes
-      const res = await fetch(`/api/messages/${id}`, {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      });
+      const res = await fetch(`/api/messages/${id}`);
       if (res.ok) {
         const data = await res.json();
         setMessages(data);
       } else if (res.status === 401 || res.status === 403) {
-        localStorage.removeItem("token");
         router.push("/login");
       }
     } catch (error) {
@@ -92,25 +85,22 @@ export default function Home() {
     } finally {
       setIsChatLoading(false);
     }
-  }, [token, router]);
+  }, [isAuthenticated, router]);
 
   /* Load Messages When Chat Changes */
   useEffect(() => {
-    if (isTokenChecked && token && activeConversation) {
+    if (isAuthChecked && isAuthenticated && activeConversation) {
       fetchMessages(activeConversation);
     }
-  }, [activeConversation, token, isTokenChecked, fetchMessages]);
+  }, [activeConversation, isAuthenticated, isAuthChecked, fetchMessages]);
 
   /* Create New Chat manually */
   const createNewChat = async () => {
-    if (!token) return;
+    if (!isAuthenticated) return;
 
     try {
       const res = await fetch("/api/conversations", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
+        method: "POST"
       });
 
       if (!res.ok) throw new Error("Failed to create conversation");
@@ -139,7 +129,7 @@ export default function Home() {
   /* Send Message */
   const sendMessage = async () => {
     const textToSend = message.trim();
-    if (!textToSend || !token || isAiResponding) return;
+    if (!textToSend || !isAuthenticated || isAiResponding) return;
 
     let conversationId = activeConversation;
 
@@ -149,10 +139,7 @@ export default function Home() {
       // If no active conversation → create one
       if (!conversationId) {
         const res = await fetch("/api/conversations", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
+          method: "POST"
         });
 
         if (!res.ok) throw new Error("Failed to initialize conversation");
@@ -179,8 +166,7 @@ export default function Home() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`
+          "Content-Type": "application/json"
         },
         body: JSON.stringify({
           message: textToSend,

@@ -49,10 +49,20 @@ export async function POST(req) {
       { expiresIn: "7d" }
     );
 
-    return NextResponse.json(
-      { message: "Login successful", token },
+    const response = NextResponse.json(
+      { message: "Login successful" },
       { status: 200 }
     );
+
+    response.cookies.set("rudra_token", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 7 * 24 * 60 * 60, // 604800 seconds = 7 days
+    });
+
+    return response;
 
   } catch (error) {
     console.error("Login API Error:", error);

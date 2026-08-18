@@ -12,8 +12,7 @@ const MessageBubble = ({ role, content, isLatestAssistantMessage }) => {
     const [isStreaming, setIsStreaming] = useState(false);
     const [audioState, setAudioState] = useState("idle"); // "idle" | "loading" | "playing"
 
-    // Retrieve active auth token safely on client side
-    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+
 
     /* ChatGPT Typewriter Streaming Effect */
     useEffect(() => {
@@ -76,8 +75,7 @@ const MessageBubble = ({ role, content, isLatestAssistantMessage }) => {
             const res = await fetch("/api/voice", {
                 method: "POST",
                 headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`
+                    "Content-Type": "application/json"
                 },
                 body: JSON.stringify({ text: content })
             });

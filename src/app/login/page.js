@@ -36,7 +36,6 @@ export default function LoginPage() {
       const data = await res.json();
 
       if (res.ok) {
-        localStorage.setItem("token", data.token);
         router.push("/");
       } else {
         setValidationError(data.message || "Invalid credentials. Please try again.");

@@ -13,24 +13,13 @@ export default function ProfilePage() {
 
     useEffect(() => {
         const fetchProfile = async () => {
-            const token = localStorage.getItem("token");
-            if (!token) {
-                router.push("/login");
-                return;
-            }
-
             try {
-                const res = await fetch("/api/auth/me", {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
-                });
+                const res = await fetch("/api/auth/me");
 
                 if (res.ok) {
                     const data = await res.json();
                     setUser(data);
                 } else if (res.status === 401) {
-                    localStorage.removeItem("token");
                     router.push("/login");
                 } else {
                     setError("Failed to load user profile metrics.");
@@ -46,8 +35,12 @@ export default function ProfilePage() {
         fetchProfile();
     }, [router]);
 
-    const handleLogout = () => {
-        localStorage.removeItem("token");
+    const handleLogout = async () => {
+        try {
+            await fetch("/api/auth/logout", { method: "POST" });
+        } catch (err) {
+            console.error("Logout error:", err);
+        }
         window.dispatchEvent(new Event("auth-change"));
         router.push("/login");
     };

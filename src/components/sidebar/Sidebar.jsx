@@ -21,17 +21,8 @@ export default function Sidebar({
     // Authenticate and fetch user profile dynamically
     useEffect(() => {
         const checkAuth = async () => {
-            const token = localStorage.getItem("token");
-            if (!token) {
-                setUser(null);
-                return;
-            }
             try {
-                const res = await fetch("/api/auth/me", {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
-                });
+                const res = await fetch("/api/auth/me");
                 if (res.ok) {
                     const data = await res.json();
                     setUser(data);
@@ -49,8 +40,12 @@ export default function Sidebar({
         return () => window.removeEventListener("auth-change", checkAuth);
     }, []);
 
-    const handleLogout = () => {
-        localStorage.removeItem("token");
+    const handleLogout = async () => {
+        try {
+            await fetch("/api/auth/logout", { method: "POST" });
+        } catch (err) {
+            console.error("Logout error:", err);
+        }
         setUser(null);
         setMenuOpen(false);
         window.dispatchEvent(new Event("auth-change"));

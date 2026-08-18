@@ -66,10 +66,7 @@ export default function RegisterPage() {
           body: JSON.stringify({ username: username.trim(), password })
         });
         
-        const loginData = await loginRes.json();
-        
         if (loginRes.ok) {
-          localStorage.setItem("token", loginData.token);
           setTimeout(() => {
             router.push("/");
           }, 1500);
