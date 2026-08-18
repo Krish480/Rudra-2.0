@@ -3,10 +3,17 @@ import pool from "@/lib/db";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import config from "@/lib/config";
-import { parseJsonBody, validateString } from "@/lib/validation";
+import { parseJsonBody, validateString, validateSameOrigin } from "@/lib/validation";
 
 export async function POST(req) {
   try {
+    if (!validateSameOrigin(req)) {
+      return NextResponse.json(
+        { message: "Cross-origin request forbidden" },
+        { status: 403 }
+      );
+    }
+
     const { data, errorResponse } = await parseJsonBody(req);
     if (errorResponse) return errorResponse;
 
@@ -46,7 +53,7 @@ export async function POST(req) {
     const token = jwt.sign(
       { id: user.id, username: user.username },
       config.jwt.secret,
-      { expiresIn: "7d" }
+      { algorithm: "HS256", expiresIn: "7d" }
     );
 
     const response = NextResponse.json(

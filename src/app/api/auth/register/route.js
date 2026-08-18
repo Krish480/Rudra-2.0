@@ -1,10 +1,17 @@
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import bcrypt from "bcryptjs";
-import { parseJsonBody, validateString } from "@/lib/validation";
+import { parseJsonBody, validateString, validateSameOrigin } from "@/lib/validation";
 
 export async function POST(req) {
   try {
+    if (!validateSameOrigin(req)) {
+      return NextResponse.json(
+        { message: "Cross-origin request forbidden" },
+        { status: 403 }
+      );
+    }
+
     const { data, errorResponse } = await parseJsonBody(req);
     if (errorResponse) return errorResponse;
 

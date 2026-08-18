@@ -7,7 +7,7 @@ export async function GET(req) {
     try {
         const auth = authenticateRequest(req);
         if (auth.error) {
-            return NextResponse.json({ message: auth.error }, { status: auth.status });
+            return NextResponse.json({ message: auth.error }, { status: auth.status || 401 });
         }
         const decoded = auth.decoded;
 

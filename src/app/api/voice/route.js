@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { ElevenLabsClient } from "elevenlabs";
 import { authenticateRequest } from "@/lib/auth";
 import config from "@/lib/config";
-import { parseJsonBody, validateString, validatePositiveInt } from "@/lib/validation";
+import { parseJsonBody, validateString, validatePositiveInt, validateSameOrigin } from "@/lib/validation";
 
 const client = new ElevenLabsClient({
     apiKey: config.elevenLabs.apiKey
@@ -10,6 +10,9 @@ const client = new ElevenLabsClient({
 
 export async function POST(req) {
     try {
+        if (!validateSameOrigin(req)) {
+            return NextResponse.json({ message: "Cross-origin request forbidden" }, { status: 403 });
+        }
         const auth = authenticateRequest(req);
         if (auth.error) {
             return NextResponse.json({ message: auth.error }, { status: auth.status });

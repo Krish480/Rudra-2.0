@@ -1,6 +1,14 @@
 import { NextResponse } from "next/server";
+import { validateSameOrigin } from "@/lib/validation";
 
-export async function POST() {
+export async function POST(req) {
+  if (req && !validateSameOrigin(req)) {
+    return NextResponse.json(
+      { message: "Cross-origin request forbidden" },
+      { status: 403 }
+    );
+  }
+
   const response = NextResponse.json(
     { message: "Logged out successfully" },
     { status: 200 }
@@ -16,3 +24,4 @@ export async function POST() {
 
   return response;
 }
+

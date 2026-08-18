@@ -5,7 +5,7 @@ import axios from "axios";
 import pool from "@/lib/db";
 import { authenticateRequest } from "@/lib/auth";
 import config from "@/lib/config";
-import { parseJsonBody, validateString, validatePositiveInt } from "@/lib/validation";
+import { parseJsonBody, validateString, validatePositiveInt, validateSameOrigin } from "@/lib/validation";
 
 // Asynchronous Background Memory Extraction
 async function extractAndSaveMemory(userId, userMessage) {
@@ -73,6 +73,9 @@ async function extractAndSaveMemory(userId, userMessage) {
 
 export async function POST(req) {
     try {
+        if (!validateSameOrigin(req)) {
+            return NextResponse.json({ message: "Cross-origin request forbidden" }, { status: 403 });
+        }
         const auth = authenticateRequest(req);
         if (auth.error) {
             return NextResponse.json({ message: auth.error }, { status: auth.status });

@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { authenticateRequest } from "@/lib/auth";
-import { validatePositiveInt } from "@/lib/validation";
+import { validatePositiveInt, validateSameOrigin } from "@/lib/validation";
 
 // Create a new conversation for the authenticated user
 export async function POST(req) {
     try {
+        if (!validateSameOrigin(req)) {
+            return NextResponse.json({ message: "Cross-origin request forbidden" }, { status: 403 });
+        }
         const auth = authenticateRequest(req);
         if (auth.error) {
             return NextResponse.json({ message: auth.error }, { status: auth.status });

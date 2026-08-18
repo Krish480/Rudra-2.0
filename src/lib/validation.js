@@ -62,3 +62,38 @@ export function validateString(value, { minLength = 1, maxLength = Infinity } = 
   if (trimmed.length < minLength || trimmed.length > maxLength) return null;
   return trimmed;
 }
+
+/**
+ * Validates that state-changing requests originate from the same origin.
+ * Checks Origin and Referer headers against Host / X-Forwarded-Host header.
+ *
+ * @param {Request} req
+ * @returns {boolean}
+ */
+export function validateSameOrigin(req) {
+  const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
+  if (!host) return true;
+
+  const origin = req.headers.get("origin");
+  if (origin) {
+    try {
+      const originUrl = new URL(origin);
+      return originUrl.host.toLowerCase() === host.toLowerCase();
+    } catch {
+      return false;
+    }
+  }
+
+  const referer = req.headers.get("referer");
+  if (referer) {
+    try {
+      const refererUrl = new URL(referer);
+      return refererUrl.host.toLowerCase() === host.toLowerCase();
+    } catch {
+      return false;
+    }
+  }
+
+  return true;
+}
+
