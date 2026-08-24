@@ -28,7 +28,7 @@ export async function GET(req, { params }) {
         );
 
         if (conversations.length === 0) {
-            return NextResponse.json({ message: "Conversation not found or unauthorized access" }, { status: 403 });
+            return NextResponse.json({ message: "Conversation not found" }, { status: 404 });
         }
 
         // Fetch messages for authorized conversation

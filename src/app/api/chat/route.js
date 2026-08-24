@@ -104,7 +104,7 @@ export async function POST(req) {
         );
 
         if (conversations.length === 0) {
-            return NextResponse.json({ message: "Conversation not found or unauthorized access" }, { status: 403 });
+            return NextResponse.json({ message: "Conversation not found" }, { status: 404 });
         }
 
         // Check if this is the first message in this conversation
@@ -149,10 +149,10 @@ export async function POST(req) {
                 generatedTitle = generatedTitle.replace(/^["']|["']$/g, "").replace(/`/g, "").trim();
                 if (generatedTitle.length > 50) generatedTitle = generatedTitle.substring(0, 47) + "...";
                 
-                // Update title in DB
+                // Update title in DB (enforcing user_id scoping for defense-in-depth)
                 await pool.query(
-                    "UPDATE conversations SET title = ? WHERE id = ?",
-                    [generatedTitle, conversationId]
+                    "UPDATE conversations SET title = ? WHERE id = ? AND user_id = ?",
+                    [generatedTitle, conversationId, userId]
                 );
             } catch (titleError) {
                 console.error("Title generation failed, using fallback:", titleError.message);
@@ -160,8 +160,8 @@ export async function POST(req) {
                 if (message.length > 30) generatedTitle += "...";
                 try {
                     await pool.query(
-                        "UPDATE conversations SET title = ? WHERE id = ?",
-                        [generatedTitle, conversationId]
+                        "UPDATE conversations SET title = ? WHERE id = ? AND user_id = ?",
+                        [generatedTitle, conversationId, userId]
                     );
                 } catch (dbErr) {
                     console.error("Fallback title update failed:", dbErr);
