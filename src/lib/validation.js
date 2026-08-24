@@ -6,14 +6,40 @@
 import { NextResponse } from "next/server";
 
 /**
- * Safely parses JSON from a request body.
- * Catches SyntaxError (malformed JSON or empty body) and returns a standard 400 response.
+ * Maximum allowed request body size in bytes (64 KB).
+ * This is generous for all Rudra endpoints (largest valid payload is a 4000-char
+ * chat message ≈ ~4 KB of JSON) while blocking multi-MB abuse payloads that
+ * waste CPU/memory during JSON parsing.
+ */
+const MAX_BODY_BYTES = 64 * 1024;
+
+/**
+ * Safely parses JSON from a request body with size enforcement.
+ *
+ * Guards:
+ * 1. Rejects requests whose Content-Length header exceeds MAX_BODY_BYTES.
+ * 2. Catches SyntaxError (malformed JSON or empty body) and returns a standard 400 response.
+ * 3. Validates the parsed result is a plain object (not an array or primitive).
  *
  * @param {Request} req
  * @returns {Promise<{ data?: object, errorResponse?: NextResponse }>}
  */
 export async function parseJsonBody(req) {
   try {
+    // Check Content-Length header first (cheap guard before any body I/O)
+    const contentLength = req.headers.get("content-length");
+    if (contentLength !== null) {
+      const size = parseInt(contentLength, 10);
+      if (!Number.isNaN(size) && size > MAX_BODY_BYTES) {
+        return {
+          errorResponse: NextResponse.json(
+            { message: "Request body too large" },
+            { status: 413 }
+          ),
+        };
+      }
+    }
+
     const data = await req.json();
     if (!data || typeof data !== "object" || Array.isArray(data)) {
       return {

@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { ElevenLabsClient } from "elevenlabs";
 import { authenticateRequest } from "@/lib/auth";
 import config from "@/lib/config";
 import { parseJsonBody, validateString, validatePositiveInt, validateSameOrigin } from "@/lib/validation";
+import { createRateLimiter, rateLimitResponse } from "@/lib/rate-limit";
 
-const client = new ElevenLabsClient({
-    apiKey: config.elevenLabs.apiKey
-});
+// Rate limiter: 10 voice generation requests per authenticated user per 15 minutes.
+// TTS is expensive (ElevenLabs quota + CPU for audio buffering).
+const voiceLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, maxAttempts: 10 });
 
 export async function POST(req) {
     try {
@@ -32,42 +32,70 @@ export async function POST(req) {
             return NextResponse.json({ message: "Valid text (max 2000 characters) is required for voice generation" }, { status: 400 });
         }
 
-        // Retrieve available voices dynamically to bypass voice-library/premade deprecations and account restrictions!
-        const voicesResponse = await fetch("https://api.elevenlabs.io/v1/voices", {
-            headers: {
-                "xi-api-key": config.elevenLabs.apiKey
-            }
-        });
+        // Rate-limit check (after auth + validation, before external API calls)
+        const limit = voiceLimiter.check(`voice:${userId}`);
+        if (!limit.allowed) {
+            return rateLimitResponse(limit.retryAfterMs);
+        }
+
+        // Retrieve available voices dynamically to bypass voice-library/premade deprecations and account restrictions
+        const voicesController = new AbortController();
+        const voicesTimeout = setTimeout(() => voicesController.abort(), 5000);
 
         let voiceId = "21m00Tcm4TlvDq8ikWAM"; // Fallback default ID
 
-        if (voicesResponse.ok) {
-            const voicesData = await voicesResponse.json();
-            if (voicesData.voices && voicesData.voices.length > 0) {
-                // Dynamically pick the first voice authorized and active on this API key!
-                voiceId = voicesData.voices[0].voice_id;
-                console.log(`Using dynamically retrieved voice ID: ${voiceId} (${voicesData.voices[0].name})`);
-            }
-        }
-
-        const response = await fetch(
-            `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`,
-            {
-                method: "POST",
+        try {
+            const voicesResponse = await fetch("https://api.elevenlabs.io/v1/voices", {
                 headers: {
-                    "Content-Type": "application/json",
                     "xi-api-key": config.elevenLabs.apiKey
                 },
-                body: JSON.stringify({
-                    text: text,
-                    model_id: "eleven_multilingual_v2"
-                })
+                signal: voicesController.signal
+            });
+
+            if (voicesResponse.ok) {
+                const voicesData = await voicesResponse.json();
+                if (voicesData.voices && voicesData.voices.length > 0) {
+                    voiceId = voicesData.voices[0].voice_id;
+                }
             }
-        );
+        } catch {
+            // Voice list fetch failed or timed out — continue with fallback voiceId
+        } finally {
+            clearTimeout(voicesTimeout);
+        }
+
+        // TTS API call with timeout
+        const ttsController = new AbortController();
+        const ttsTimeout = setTimeout(() => ttsController.abort(), 15000);
+
+        let response;
+        try {
+            response = await fetch(
+                `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "xi-api-key": config.elevenLabs.apiKey
+                    },
+                    body: JSON.stringify({
+                        text: text,
+                        model_id: "eleven_multilingual_v2"
+                    }),
+                    signal: ttsController.signal
+                }
+            );
+        } catch {
+            return NextResponse.json(
+                { message: "Voice generation service is currently unavailable. Please try again later." },
+                { status: 502 }
+            );
+        } finally {
+            clearTimeout(ttsTimeout);
+        }
 
         if (!response.ok) {
-            const errorDetails = await response.json().catch(() => ({}));
-            console.error("ElevenLabs API Response Error details:", errorDetails);
+            console.error("ElevenLabs API returned non-OK status:", response.status);
             return NextResponse.json(
                 { message: "Voice generation service failed. Please try again later." },
                 { status: 502 }
@@ -83,7 +111,7 @@ export async function POST(req) {
         });
 
     } catch (error) {
-        console.error("Voice Generation Error:", error.message || error);
+        console.error("Voice Generation Error:", error);
         return NextResponse.json({ message: "Failed to process voice request. Please try again later." }, { status: 500 });
     }
 }

@@ -6,6 +6,12 @@ import pool from "@/lib/db";
 import { authenticateRequest } from "@/lib/auth";
 import config from "@/lib/config";
 import { parseJsonBody, validateString, validatePositiveInt, validateSameOrigin } from "@/lib/validation";
+import { createRateLimiter, rateLimitResponse } from "@/lib/rate-limit";
+
+// Rate limiter: 20 chat messages per authenticated user per 15 minutes.
+// Each chat request can trigger up to 3 OpenRouter API calls + multiple DB writes,
+// making it the most resource-intensive endpoint.
+const chatLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, maxAttempts: 20 });
 
 // Asynchronous Background Memory Extraction
 async function extractAndSaveMemory(userId, userMessage) {
@@ -95,6 +101,12 @@ export async function POST(req) {
 
         if (!message || !conversationId) {
             return NextResponse.json({ message: "Valid message (max 4000 characters) and Conversation ID are required" }, { status: 400 });
+        }
+
+        // Rate-limit check (after auth + validation, before any DB queries or API calls)
+        const limit = chatLimiter.check(`chat:${userId}`);
+        if (!limit.allowed) {
+            return rateLimitResponse(limit.retryAfterMs);
         }
 
         // Verify conversation ownership

@@ -2,6 +2,24 @@ import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import bcrypt from "bcryptjs";
 import { parseJsonBody, validateString, validateSameOrigin } from "@/lib/validation";
+import { createRateLimiter, rateLimitResponse } from "@/lib/rate-limit";
+
+// Rate limiter: 3 registration attempts per fingerprint per hour.
+// Keyed by a coarse client fingerprint (Origin + User-Agent) because registration
+// is pre-authentication and no reliable IP is available without trusted proxy config.
+// This is a best-effort application-level guard; production environments should
+// add infrastructure-level rate limiting (CDN, WAF, or reverse proxy).
+const registerLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, maxAttempts: 3 });
+
+/**
+ * Derive a coarse client fingerprint for rate-limiting pre-auth endpoints.
+ * NOT cryptographically meaningful — just a best-effort key to slow automated abuse.
+ */
+function deriveClientFingerprint(req) {
+  const origin = req.headers.get("origin") || "unknown";
+  const ua = req.headers.get("user-agent") || "unknown";
+  return `register:${origin}:${ua}`;
+}
 
 export async function POST(req) {
   try {
@@ -32,6 +50,13 @@ export async function POST(req) {
       );
     }
 
+    // Rate-limit check (after validation, before expensive bcrypt hashing)
+    const fingerprint = deriveClientFingerprint(req);
+    const limit = registerLimiter.check(fingerprint);
+    if (!limit.allowed) {
+      return rateLimitResponse(limit.retryAfterMs);
+    }
+
     const [existingUser] = await pool.query(
       "SELECT id FROM users WHERE username = ?",
       [username]
@@ -39,7 +64,7 @@ export async function POST(req) {
 
     if (existingUser.length > 0) {
       return NextResponse.json(
-        { message: "Username already exists" },
+        { message: "Registration failed. Please try a different username." },
         { status: 409 }
       );
     }

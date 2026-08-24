@@ -4,6 +4,16 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import config from "@/lib/config";
 import { parseJsonBody, validateString, validateSameOrigin } from "@/lib/validation";
+import { createRateLimiter, rateLimitResponse } from "@/lib/rate-limit";
+
+// Rate limiter: 5 login attempts per username per 15 minutes.
+// Keyed by username (not IP) because IP identity is unreliable without
+// a trusted proxy boundary, and brute-force attacks target specific accounts.
+const loginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, maxAttempts: 5 });
+
+// Pre-generated bcrypt hash used to perform a constant-time comparison
+// when the username doesn't exist, preventing timing-based enumeration.
+const DUMMY_HASH = bcrypt.hashSync("__rudra_dummy_timing_pad__", 10);
 
 export async function POST(req) {
   try {
@@ -27,23 +37,27 @@ export async function POST(req) {
       );
     }
 
+    // Rate-limit check (after validation, before any expensive work)
+    const limit = loginLimiter.check(username.toLowerCase());
+    if (!limit.allowed) {
+      return rateLimitResponse(limit.retryAfterMs);
+    }
+
     const [users] = await pool.query(
       "SELECT id, username, password FROM users WHERE username = ?",
       [username]
     );
 
-    if (users.length === 0) {
-      return NextResponse.json(
-        { message: "Invalid credentials" },
-        { status: 401 }
-      );
-    }
+    const user = users.length > 0 ? users[0] : null;
 
-    const user = users[0];
+    // Always run bcrypt.compare regardless of whether user exists.
+    // This prevents timing-based username enumeration: an attacker
+    // cannot distinguish "user not found" from "wrong password" by
+    // measuring response time.
+    const hashToCompare = user ? user.password : DUMMY_HASH;
+    const isMatch = await bcrypt.compare(password, hashToCompare);
 
-    const isMatch = await bcrypt.compare(password, user.password);
-
-    if (!isMatch) {
+    if (!user || !isMatch) {
       return NextResponse.json(
         { message: "Invalid credentials" },
         { status: 401 }
