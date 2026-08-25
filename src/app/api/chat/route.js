@@ -7,6 +7,7 @@ import { authenticateRequest } from "@/lib/auth";
 import config from "@/lib/config";
 import { parseJsonBody, validateString, validatePositiveInt, validateSameOrigin } from "@/lib/validation";
 import { createRateLimiter, rateLimitResponse } from "@/lib/rate-limit";
+import { logger } from "@/lib/logger";
 
 // Rate limiter: 20 chat messages per authenticated user per 15 minutes.
 // Each chat request can trigger up to 3 OpenRouter API calls + multiple DB writes,
@@ -14,7 +15,7 @@ import { createRateLimiter, rateLimitResponse } from "@/lib/rate-limit";
 const chatLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, maxAttempts: 20 });
 
 // Asynchronous Background Memory Extraction
-async function extractAndSaveMemory(userId, userMessage) {
+async function extractAndSaveMemory(userId, userMessage, requestId) {
     try {
         const response = await axios.post(
             "https://openrouter.ai/api/v1/chat/completions",
@@ -73,11 +74,13 @@ async function extractAndSaveMemory(userId, userMessage) {
             }
         }
     } catch (e) {
-        console.error("Memory extraction failed:", e.message);
+        logger.error("Memory extraction failed", { requestId, route: "/api/chat", error: e.message, provider: "openrouter" });
     }
 }
 
 export async function POST(req) {
+    const requestId = logger.generateRequestId();
+
     try {
         if (!validateSameOrigin(req)) {
             return NextResponse.json({ message: "Cross-origin request forbidden" }, { status: 403 });
@@ -167,7 +170,7 @@ export async function POST(req) {
                     [generatedTitle, conversationId, userId]
                 );
             } catch (titleError) {
-                console.error("Title generation failed, using fallback:", titleError.message);
+                logger.warn("Title generation failed, using fallback", { requestId, route: "/api/chat", error: titleError.message });
                 generatedTitle = message.trim().substring(0, 30);
                 if (message.length > 30) generatedTitle += "...";
                 try {
@@ -176,7 +179,7 @@ export async function POST(req) {
                         [generatedTitle, conversationId, userId]
                     );
                 } catch (dbErr) {
-                    console.error("Fallback title update failed:", dbErr);
+                    logger.error("Fallback title update failed", { requestId, route: "/api/chat", error: dbErr.message || dbErr.code });
                 }
             }
         }
@@ -189,7 +192,7 @@ export async function POST(req) {
 
 
         // Run memory extraction asynchronously in the background so it doesn't delay chat latency
-        extractAndSaveMemory(userId, message);
+        extractAndSaveMemory(userId, message, requestId);
 
         // Fetch User's memories to inject into system prompt
         const [memories] = await pool.query(
@@ -242,7 +245,7 @@ Ensure you remember these user preferences, goals, and interests, referencing th
                 }
             );
         } catch (apiError) {
-            console.error("OpenRouter API Error:", apiError.message);
+            logger.error("OpenRouter API Error", { requestId, route: "/api/chat", error: apiError.message, provider: "openrouter" });
             return NextResponse.json(
                 { message: "Failed to connect to Rudra AI service. Please try again later." },
                 { status: 502 }
@@ -267,7 +270,7 @@ Ensure you remember these user preferences, goals, and interests, referencing th
         return NextResponse.json({ reply: aiReply, title: generatedTitle });
 
     } catch (error) {
-        console.error("Chat Server Error:", error);
+        logger.error("Chat Server Error", { requestId, route: "/api/chat", error: error.message || error.code });
         return NextResponse.json({ message: "An unexpected server error occurred." }, { status: 500 });
     }
 }

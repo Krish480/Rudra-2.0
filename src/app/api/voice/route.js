@@ -3,12 +3,15 @@ import { authenticateRequest } from "@/lib/auth";
 import config from "@/lib/config";
 import { parseJsonBody, validateString, validatePositiveInt, validateSameOrigin } from "@/lib/validation";
 import { createRateLimiter, rateLimitResponse } from "@/lib/rate-limit";
+import { logger } from "@/lib/logger";
 
 // Rate limiter: 10 voice generation requests per authenticated user per 15 minutes.
 // TTS is expensive (ElevenLabs quota + CPU for audio buffering).
 const voiceLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, maxAttempts: 10 });
 
 export async function POST(req) {
+    const requestId = logger.generateRequestId();
+
     try {
         if (!validateSameOrigin(req)) {
             return NextResponse.json({ message: "Cross-origin request forbidden" }, { status: 403 });
@@ -95,7 +98,7 @@ export async function POST(req) {
         }
 
         if (!response.ok) {
-            console.error("ElevenLabs API returned non-OK status:", response.status);
+            logger.error("ElevenLabs API returned non-OK status", { requestId, route: "/api/voice", status: response.status });
             return NextResponse.json(
                 { message: "Voice generation service failed. Please try again later." },
                 { status: 502 }
@@ -111,7 +114,7 @@ export async function POST(req) {
         });
 
     } catch (error) {
-        console.error("Voice Generation Error:", error);
+        logger.error("Voice Generation Error", { requestId, route: "/api/voice", error: error.message || error.code });
         return NextResponse.json({ message: "Failed to process voice request. Please try again later." }, { status: 500 });
     }
 }

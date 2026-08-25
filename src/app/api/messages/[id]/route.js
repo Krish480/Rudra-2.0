@@ -2,8 +2,11 @@ import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { authenticateRequest } from "@/lib/auth";
 import { validatePositiveInt } from "@/lib/validation";
+import { logger } from "@/lib/logger";
 
 export async function GET(req, { params }) {
+    const requestId = logger.generateRequestId();
+
     try {
         const auth = authenticateRequest(req);
         if (auth.error) {
@@ -40,7 +43,7 @@ export async function GET(req, { params }) {
         return NextResponse.json(messages);
 
     } catch (error) {
-        console.error("Get Messages API Error:", error);
+        logger.error("Get Messages API Error", { requestId, route: "/api/messages", error: error.message || error.code });
         return NextResponse.json({ message: "Failed to fetch messages" }, { status: 500 });
     }
 }

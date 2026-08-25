@@ -2,9 +2,12 @@ import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { authenticateRequest } from "@/lib/auth";
 import { validatePositiveInt, validateSameOrigin } from "@/lib/validation";
+import { logger } from "@/lib/logger";
 
 // Create a new conversation for the authenticated user
 export async function POST(req) {
+    const requestId = logger.generateRequestId();
+
     try {
         if (!validateSameOrigin(req)) {
             return NextResponse.json({ message: "Cross-origin request forbidden" }, { status: 403 });
@@ -30,13 +33,15 @@ export async function POST(req) {
         });
 
     } catch (error) {
-        console.error("Create Conversation API Error:", error);
+        logger.error("Create Conversation API Error", { requestId, route: "POST /api/conversations", error: error.message || error.code });
         return NextResponse.json({ message: "Failed to create conversation" }, { status: 500 });
     }
 }
 
 // Get all conversations for the authenticated user
 export async function GET(req) {
+    const requestId = logger.generateRequestId();
+
     try {
         const auth = authenticateRequest(req);
         if (auth.error) {
@@ -57,7 +62,7 @@ export async function GET(req) {
         return NextResponse.json(rows);
 
     } catch (error) {
-        console.error("Get Conversations API Error:", error);
+        logger.error("Get Conversations API Error", { requestId, route: "GET /api/conversations", error: error.message || error.code });
         return NextResponse.json({ message: "Failed to fetch conversations" }, { status: 500 });
     }
 }

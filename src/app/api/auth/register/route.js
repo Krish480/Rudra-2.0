@@ -3,6 +3,7 @@ import pool from "@/lib/db";
 import bcrypt from "bcryptjs";
 import { parseJsonBody, validateString, validateSameOrigin } from "@/lib/validation";
 import { createRateLimiter, rateLimitResponse } from "@/lib/rate-limit";
+import { logger } from "@/lib/logger";
 
 // Rate limiter: 3 registration attempts per fingerprint per hour.
 // Keyed by a coarse client fingerprint (Origin + User-Agent) because registration
@@ -22,6 +23,8 @@ function deriveClientFingerprint(req) {
 }
 
 export async function POST(req) {
+  const requestId = logger.generateRequestId();
+
   try {
     if (!validateSameOrigin(req)) {
       return NextResponse.json(
@@ -63,6 +66,7 @@ export async function POST(req) {
     );
 
     if (existingUser.length > 0) {
+      logger.warn("Registration failed: username exists", { requestId, route: "/api/auth/register" });
       return NextResponse.json(
         { message: "Registration failed. Please try a different username." },
         { status: 409 }
@@ -76,6 +80,8 @@ export async function POST(req) {
       [username, hashedPassword]
     );
 
+    logger.info("Registration successful", { requestId, route: "/api/auth/register", userId: result.insertId });
+
     return NextResponse.json(
       {
         message: "User registered successfully",
@@ -85,7 +91,7 @@ export async function POST(req) {
     );
 
   } catch (error) {
-    console.error("Register API Error:", error);
+    logger.error("Register API Error", { requestId, route: "/api/auth/register", error: error.message || error.code });
     return NextResponse.json(
       { message: "An unexpected server error occurred." },
       { status: 500 }

@@ -5,6 +5,7 @@ import jwt from "jsonwebtoken";
 import config from "@/lib/config";
 import { parseJsonBody, validateString, validateSameOrigin } from "@/lib/validation";
 import { createRateLimiter, rateLimitResponse } from "@/lib/rate-limit";
+import { logger } from "@/lib/logger";
 
 // Rate limiter: 5 login attempts per username per 15 minutes.
 // Keyed by username (not IP) because IP identity is unreliable without
@@ -16,6 +17,8 @@ const loginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, maxAttempts: 
 const DUMMY_HASH = bcrypt.hashSync("__rudra_dummy_timing_pad__", 10);
 
 export async function POST(req) {
+  const requestId = logger.generateRequestId();
+
   try {
     if (!validateSameOrigin(req)) {
       return NextResponse.json(
@@ -58,6 +61,7 @@ export async function POST(req) {
     const isMatch = await bcrypt.compare(password, hashToCompare);
 
     if (!user || !isMatch) {
+      logger.warn("Login failed: invalid credentials", { requestId, route: "/api/auth/login" });
       return NextResponse.json(
         { message: "Invalid credentials" },
         { status: 401 }
@@ -75,6 +79,8 @@ export async function POST(req) {
       { status: 200 }
     );
 
+    logger.info("Login successful", { requestId, route: "/api/auth/login", userId: user.id });
+
     response.cookies.set("rudra_token", token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -86,7 +92,7 @@ export async function POST(req) {
     return response;
 
   } catch (error) {
-    console.error("Login API Error:", error);
+    logger.error("Login API Error", { requestId, route: "/api/auth/login", error: error.message || error.code });
     return NextResponse.json(
       { message: "An unexpected server error occurred." },
       { status: 500 }

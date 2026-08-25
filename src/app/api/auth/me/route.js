@@ -2,8 +2,11 @@ import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { authenticateRequest } from "@/lib/auth";
 import { validatePositiveInt } from "@/lib/validation";
+import { logger } from "@/lib/logger";
 
 export async function GET(req) {
+    const requestId = logger.generateRequestId();
+
     try {
         const auth = authenticateRequest(req);
         if (auth.error) {
@@ -43,7 +46,7 @@ export async function GET(req) {
         });
 
     } catch (error) {
-        console.error("Auth Me API Error:", error);
+        logger.error("Auth Me API Error", { requestId, route: "/api/auth/me", error: error.message || error.code });
         return NextResponse.json({ message: "An unexpected server error occurred." }, { status: 500 });
     }
 }
