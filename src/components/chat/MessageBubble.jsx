@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import MarkdownRenderer from "../markdown/MarkdownRenderer";
 
 // Stateless global locks to ensure only one voice can play simultaneously in the system
@@ -11,6 +11,26 @@ const MessageBubble = ({ role, content, isLatestAssistantMessage }) => {
     const [displayedContent, setDisplayedContent] = useState("");
     const [isStreaming, setIsStreaming] = useState(false);
     const [audioState, setAudioState] = useState("idle"); // "idle" | "loading" | "playing"
+
+    const objectUrlRef = useRef(null);
+    const audioRef = useRef(null);
+    const isMountedRef = useRef(true);
+
+    useEffect(() => {
+        isMountedRef.current = true;
+        return () => {
+            isMountedRef.current = false;
+            // If this bubble's audio is currently playing/active, stop it
+            if (audioRef.current && activeAudio === audioRef.current) {
+                if (stopActiveAudio) {
+                    stopActiveAudio();
+                }
+            }
+            if (objectUrlRef.current) {
+                URL.revokeObjectURL(objectUrlRef.current);
+            }
+        };
+    }, []);
 
 
 
@@ -87,36 +107,67 @@ const MessageBubble = ({ role, content, isLatestAssistantMessage }) => {
 
             const audioBuffer = await res.arrayBuffer();
             const blob = new Blob([audioBuffer], { type: "audio/mpeg" });
+            
+            // If there's an existing object URL for this bubble, revoke it first
+            if (objectUrlRef.current) {
+                URL.revokeObjectURL(objectUrlRef.current);
+                objectUrlRef.current = null;
+            }
+
             const url = URL.createObjectURL(blob);
+            objectUrlRef.current = url;
             const audio = new Audio(url);
+            audioRef.current = audio;
 
             activeAudio = audio;
             stopActiveAudio = () => {
                 audio.pause();
-                setAudioState("idle");
+                if (isMountedRef.current) {
+                    setAudioState("idle");
+                }
                 activeAudio = null;
                 stopActiveAudio = null;
+                URL.revokeObjectURL(url);
+                if (objectUrlRef.current === url) {
+                    objectUrlRef.current = null;
+                }
             };
 
             audio.onended = () => {
-                setAudioState("idle");
+                if (isMountedRef.current) {
+                    setAudioState("idle");
+                }
                 activeAudio = null;
                 stopActiveAudio = null;
+                URL.revokeObjectURL(url);
+                if (objectUrlRef.current === url) {
+                    objectUrlRef.current = null;
+                }
             };
 
             audio.onerror = () => {
-                setAudioState("idle");
+                if (isMountedRef.current) {
+                    setAudioState("idle");
+                }
                 activeAudio = null;
                 stopActiveAudio = null;
+                URL.revokeObjectURL(url);
+                if (objectUrlRef.current === url) {
+                    objectUrlRef.current = null;
+                }
             };
 
             audio.play();
-            setAudioState("playing");
+            if (isMountedRef.current) {
+                setAudioState("playing");
+            }
 
         } catch (error) {
             console.error("Voice Generation Error:", error.message);
             alert(`Voice Generation Failed: ${error.message}`);
-            setAudioState("idle");
+            if (isMountedRef.current) {
+                setAudioState("idle");
+            }
         }
     };
 

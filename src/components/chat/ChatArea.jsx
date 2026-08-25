@@ -103,7 +103,7 @@ export default function ChatArea({ messages, loading, isChatLoading }) {
                 const isLatestAssistant = index === messages.length - 1 && msg.role === "assistant";
                 return (
                     <MessageBubble
-                        key={index}
+                        key={msg.id}
                         role={msg.role}
                         content={msg.content}
                         isLatestAssistantMessage={isLatestAssistant}

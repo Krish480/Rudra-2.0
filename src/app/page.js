@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Sidebar from "@/components/sidebar/Sidebar";
 import ChatArea from "@/components/chat/ChatArea";
@@ -19,6 +19,21 @@ export default function Home() {
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isAuthChecked, setIsAuthChecked] = useState(false);
+
+  const activeConversationRef = useRef(activeConversation);
+  useEffect(() => {
+    activeConversationRef.current = activeConversation;
+  }, [activeConversation]);
+
+  const chatAbortControllerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (chatAbortControllerRef.current) {
+        chatAbortControllerRef.current.abort();
+      }
+    };
+  }, []);
 
   /* Verify authentication via /api/auth/me (HttpOnly cookie sent automatically) */
   useEffect(() => {
@@ -98,6 +113,12 @@ export default function Home() {
   const createNewChat = async () => {
     if (!isAuthenticated) return;
 
+    if (chatAbortControllerRef.current) {
+      chatAbortControllerRef.current.abort();
+      chatAbortControllerRef.current = null;
+    }
+    setIsAiResponding(false);
+
     try {
       const res = await fetch("/api/conversations", {
         method: "POST"
@@ -122,14 +143,24 @@ export default function Home() {
 
   /* Load Selected Conversation */
   const loadConversation = (id) => {
+    if (chatAbortControllerRef.current) {
+      chatAbortControllerRef.current.abort();
+      chatAbortControllerRef.current = null;
+    }
+    setIsAiResponding(false);
     setActiveConversation(id);
-    fetchMessages(id); // Immediately fetch messages using clicked ID directly (prevents React stale state lag)
   };
 
   /* Send Message */
   const sendMessage = async () => {
     const textToSend = message.trim();
     if (!textToSend || !isAuthenticated || isAiResponding) return;
+
+    if (chatAbortControllerRef.current) {
+      chatAbortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    chatAbortControllerRef.current = controller;
 
     let conversationId = activeConversation;
 
@@ -139,12 +170,18 @@ export default function Home() {
       // If no active conversation → create one
       if (!conversationId) {
         const res = await fetch("/api/conversations", {
-          method: "POST"
+          method: "POST",
+          signal: controller.signal
         });
 
         if (!res.ok) throw new Error("Failed to initialize conversation");
 
         const data = await res.json();
+
+        if (activeConversationRef.current !== null) {
+          return;
+        }
+
         conversationId = data.conversationId;
         setActiveConversation(conversationId);
 
@@ -157,6 +194,7 @@ export default function Home() {
 
       // Add user message to UI immediately for responsive feel
       const userMessage = {
+        id: `temp-user-${Date.now()}-${Math.random()}`,
         role: "user",
         content: textToSend
       };
@@ -171,7 +209,8 @@ export default function Home() {
         body: JSON.stringify({
           message: textToSend,
           conversationId
-        })
+        }),
+        signal: controller.signal
       });
 
       if (!res.ok) {
@@ -181,10 +220,18 @@ export default function Home() {
 
       const data = await res.json();
 
+      if (activeConversationRef.current !== conversationId) {
+        return;
+      }
+
       // Add assistant response to UI
       setMessages(prev => [
         ...prev,
-        { role: "assistant", content: data.reply }
+        {
+          id: `temp-assistant-${Date.now()}-${Math.random()}`,
+          role: "assistant",
+          content: data.reply
+        }
       ]);
 
       // Instantly update sidebar title if a new title was generated
@@ -195,12 +242,33 @@ export default function Home() {
       }
 
     } catch (error) {
+      if (error.name === "AbortError") {
+        return;
+      }
       console.error("Send Message Error:", error);
       alert(error.message || "Connection error. Failed to send message.");
     } finally {
-      setIsAiResponding(false);
+      if (activeConversationRef.current === conversationId) {
+        setIsAiResponding(false);
+      }
     }
   };
+
+  if (!isAuthChecked || !isAuthenticated) {
+    return (
+      <div className="h-screen w-screen relative flex items-center justify-center futuristic-bg bg-[var(--bg-main)]">
+        <div className="flex flex-col items-center gap-4 select-none">
+          <svg className="animate-spin h-10 w-10 text-[var(--accent-color)]" fill="none" viewBox="0 0 24 24">
+            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+          </svg>
+          <p className="text-sm font-semibold tracking-widest text-[var(--text-muted)] uppercase animate-pulse">
+            Connecting to Rudra...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="h-screen w-screen relative futuristic-bg overflow-hidden bg-[var(--bg-main)]">
