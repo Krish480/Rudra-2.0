@@ -259,3 +259,361 @@ html, body {
   border-color: rgba(249, 115, 22, 0.3);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4), 0 0 20px rgba(249, 115, 22, 0.05);
 }
+
+/* =========================
+   RUDRA ASSISTANT ORB BUTTON
+   Subtle sci-fi glow for the "Rudra is waiting" state
+   in the composer. Uses existing accent-color / accent-glow tokens.
+========================= */
+
+.rudra-orb-btn {
+  background: rgba(249, 115, 22, 0.08);
+  border: 1px solid rgba(249, 115, 22, 0.18);
+  color: var(--accent-color);
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.rudra-orb-btn:hover {
+  background: rgba(249, 115, 22, 0.14);
+  border-color: rgba(249, 115, 22, 0.3);
+  box-shadow: 0 0 18px var(--accent-glow);
+  transform: scale(1.05);
+}
+
+.rudra-orb-btn:active {
+  transform: scale(0.97);
+}
+
+/* Subtle breathing glow icon */
+.rudra-orb-icon {
+  animation: rudra-breathe 3s ease-in-out infinite;
+  filter: drop-shadow(0 0 3px var(--accent-glow));
+}
+
+@keyframes rudra-breathe {
+  0%, 100% { opacity: 0.7; transform: scale(1); }
+  50%      { opacity: 1;   transform: scale(1.06); }
+}
+
+/* Ambient glow ring behind the orb */
+.rudra-orb-glow {
+  background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+  opacity: 0;
+  animation: rudra-glow-pulse 3s ease-in-out infinite;
+}
+
+@keyframes rudra-glow-pulse {
+  0%, 100% { opacity: 0; }
+  50%      { opacity: 0.5; }
+}
+
+
+/* ==========================================================================
+   RUDRA PRESENCE MODE — IMMERSIVE CORE VISUAL
+   
+   Architecture:
+   - .rudra-presence-backdrop — fullscreen overlay
+   - .rudra-core-container   — relative container for all core layers
+   - .rudra-orbital-ring     — outer rotating conic-gradient ring
+   - .rudra-glow-ring        — middle breathing radial glow
+   - .rudra-inner-core       — central circle with logo
+   - .rudra-particle         — 6 small orbital dots
+   
+   States: idle | listening | thinking | speaking | error
+   All animations use transform/opacity for GPU compositing.
+   ========================================================================== */
+
+/* ── Backdrop ────────────────────────────────────── */
+
+.rudra-presence-backdrop {
+  background: radial-gradient(
+    ellipse at 50% 40%,
+    rgba(9, 13, 22, 0.92) 0%,
+    rgba(5, 8, 14, 0.97) 50%,
+    rgba(0, 0, 0, 0.99) 100%
+  );
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  animation: presence-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes presence-enter {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* ── Core Container ──────────────────────────────── */
+
+.rudra-core-container {
+  position: relative;
+  width: 180px;
+  height: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (min-width: 640px) {
+  .rudra-core-container {
+    width: 220px;
+    height: 220px;
+  }
+}
+
+/* ── Outer Orbital Ring ──────────────────────────── */
+
+.rudra-orbital-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+  background:
+    conic-gradient(
+      from 0deg,
+      transparent 0%,
+      rgba(249, 115, 22, 0.25) 25%,
+      transparent 50%,
+      rgba(249, 115, 22, 0.15) 75%,
+      transparent 100%
+    );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), black calc(100% - 1.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), black calc(100% - 1.5px));
+  animation: orbital-rotate 12s linear infinite;
+}
+
+@keyframes orbital-rotate {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* ── Middle Glow Ring ────────────────────────────── */
+
+.rudra-glow-ring {
+  position: absolute;
+  inset: 15%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(249, 115, 22, 0.06) 0%,
+    rgba(249, 115, 22, 0.02) 50%,
+    transparent 80%
+  );
+  border: 1px solid rgba(249, 115, 22, 0.08);
+  animation: glow-breathe 4s ease-in-out infinite;
+}
+
+@keyframes glow-breathe {
+  0%, 100% { transform: scale(1);    opacity: 0.5; }
+  50%      { transform: scale(1.06); opacity: 0.9; }
+}
+
+/* ── Inner Core ──────────────────────────────────── */
+
+.rudra-inner-core {
+  position: relative;
+  z-index: 2;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(249, 115, 22, 0.12) 0%,
+    rgba(17, 24, 39, 0.8) 60%,
+    rgba(9, 13, 22, 0.95) 100%
+  );
+  border: 1px solid rgba(249, 115, 22, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 
+    0 0 30px rgba(249, 115, 22, 0.08),
+    inset 0 0 20px rgba(249, 115, 22, 0.04);
+  animation: core-pulse 4s ease-in-out infinite;
+}
+
+@media (min-width: 640px) {
+  .rudra-inner-core {
+    width: 88px;
+    height: 88px;
+  }
+}
+
+@keyframes core-pulse {
+  0%, 100% { transform: scale(1);     box-shadow: 0 0 30px rgba(249, 115, 22, 0.08), inset 0 0 20px rgba(249, 115, 22, 0.04); }
+  50%      { transform: scale(1.03);  box-shadow: 0 0 45px rgba(249, 115, 22, 0.14), inset 0 0 25px rgba(249, 115, 22, 0.07); }
+}
+
+/* ── Particles ───────────────────────────────────── */
+
+.rudra-particle {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--accent-color);
+  opacity: 0.35;
+  animation: particle-orbit 10s linear infinite;
+}
+
+.rudra-particle.p1 { top: 8%;  left: 50%; animation-duration: 11s; animation-delay: 0s;    }
+.rudra-particle.p2 { top: 25%; right: 5%; animation-duration: 13s; animation-delay: -2s;   }
+.rudra-particle.p3 { bottom: 15%; right: 12%; animation-duration: 9s;  animation-delay: -4s;   }
+.rudra-particle.p4 { bottom: 8%; left: 40%; animation-duration: 14s; animation-delay: -6s;   }
+.rudra-particle.p5 { top: 35%; left: 3%;  animation-duration: 12s; animation-delay: -8s;   }
+.rudra-particle.p6 { top: 60%; left: 8%;  animation-duration: 10s; animation-delay: -3s;   }
+
+@keyframes particle-orbit {
+  0%   { transform: translate(0, 0) scale(1);   opacity: 0.25; }
+  25%  { transform: translate(8px, -6px) scale(1.3); opacity: 0.5;  }
+  50%  { transform: translate(-4px, 10px) scale(0.8); opacity: 0.3;  }
+  75%  { transform: translate(6px, 4px) scale(1.1);  opacity: 0.45; }
+  100% { transform: translate(0, 0) scale(1);   opacity: 0.25; }
+}
+
+
+/* =========================
+   STATE MODIFIERS
+========================= */
+
+/* ── IDLE ────────────────────────────────────────── */
+/* Default — slow breathing. No additional overrides needed. */
+
+/* ── LISTENING ───────────────────────────────────── */
+
+.rudra-core-container.listening .rudra-orbital-ring {
+  animation-duration: 6s;
+  border-color: rgba(249, 115, 22, 0.15);
+}
+
+.rudra-core-container.listening .rudra-glow-ring {
+  animation-duration: 2s;
+  border-color: rgba(249, 115, 22, 0.2);
+  background: radial-gradient(
+    circle,
+    rgba(249, 115, 22, 0.1) 0%,
+    rgba(249, 115, 22, 0.04) 50%,
+    transparent 80%
+  );
+}
+
+.rudra-core-container.listening .rudra-inner-core {
+  animation-duration: 2s;
+  border-color: rgba(249, 115, 22, 0.3);
+}
+
+.rudra-core-container.listening .rudra-particle {
+  opacity: 0.5;
+  animation-duration: 5s;
+}
+
+/* ── THINKING ────────────────────────────────────── */
+
+.rudra-core-container.thinking .rudra-orbital-ring {
+  animation-duration: 3s;
+}
+
+.rudra-core-container.thinking .rudra-glow-ring {
+  animation-duration: 1.5s;
+  background: radial-gradient(
+    circle,
+    rgba(249, 115, 22, 0.12) 0%,
+    rgba(249, 115, 22, 0.05) 50%,
+    transparent 80%
+  );
+}
+
+.rudra-core-container.thinking .rudra-inner-core {
+  animation-duration: 1.5s;
+  border-color: rgba(249, 115, 22, 0.35);
+  box-shadow: 
+    0 0 50px rgba(249, 115, 22, 0.15),
+    inset 0 0 30px rgba(249, 115, 22, 0.08);
+}
+
+.rudra-core-container.thinking .rudra-particle {
+  opacity: 0.6;
+  animation-duration: 4s;
+}
+
+/* ── SPEAKING ────────────────────────────────────── */
+
+.rudra-core-container.speaking .rudra-orbital-ring {
+  animation-duration: 5s;
+}
+
+.rudra-core-container.speaking .rudra-glow-ring {
+  animation: glow-speak 1.2s ease-in-out infinite;
+}
+
+@keyframes glow-speak {
+  0%, 100% { transform: scale(1);    opacity: 0.5; border-color: rgba(249, 115, 22, 0.1); }
+  30%      { transform: scale(1.08); opacity: 0.85; border-color: rgba(249, 115, 22, 0.25); }
+  60%      { transform: scale(1.02); opacity: 0.6;  border-color: rgba(249, 115, 22, 0.15); }
+}
+
+.rudra-core-container.speaking .rudra-inner-core {
+  animation: core-speak 1.2s ease-in-out infinite;
+  border-color: rgba(249, 115, 22, 0.3);
+}
+
+@keyframes core-speak {
+  0%, 100% { transform: scale(1);    box-shadow: 0 0 35px rgba(249, 115, 22, 0.1), inset 0 0 20px rgba(249, 115, 22, 0.05); }
+  40%      { transform: scale(1.05); box-shadow: 0 0 55px rgba(249, 115, 22, 0.2), inset 0 0 30px rgba(249, 115, 22, 0.1);  }
+}
+
+.rudra-core-container.speaking .rudra-particle {
+  opacity: 0.55;
+}
+
+/* ── ERROR ────────────────────────────────────────── */
+
+.rudra-core-container.error .rudra-orbital-ring {
+  animation-play-state: paused;
+  opacity: 0.3;
+}
+
+.rudra-core-container.error .rudra-glow-ring {
+  animation-play-state: paused;
+  border-color: rgba(239, 68, 68, 0.15);
+  opacity: 0.4;
+}
+
+.rudra-core-container.error .rudra-inner-core {
+  animation-play-state: paused;
+  border-color: rgba(239, 68, 68, 0.25);
+  box-shadow: 0 0 25px rgba(239, 68, 68, 0.08);
+}
+
+.rudra-core-container.error .rudra-particle {
+  animation-play-state: paused;
+  opacity: 0.15;
+}
+
+
+/* =========================
+   REDUCED MOTION
+   Respects user accessibility preferences.
+========================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .rudra-orbital-ring,
+  .rudra-glow-ring,
+  .rudra-inner-core,
+  .rudra-particle,
+  .rudra-orb-icon,
+  .rudra-orb-glow {
+    animation: none !important;
+  }
+
+  .rudra-presence-backdrop {
+    animation: none !important;
+    opacity: 1;
+  }
+
+  .rudra-core-container.thinking .rudra-inner-core,
+  .rudra-core-container.speaking .rudra-inner-core,
+  .rudra-core-container.speaking .rudra-glow-ring {
+    animation: none !important;
+  }
+}
