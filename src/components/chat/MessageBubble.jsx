@@ -11,6 +11,7 @@ const MessageBubble = ({ role, content, isLatestAssistantMessage }) => {
     const [displayedContent, setDisplayedContent] = useState("");
     const [isStreaming, setIsStreaming] = useState(false);
     const [audioState, setAudioState] = useState("idle"); // "idle" | "loading" | "playing"
+    const [voiceError, setVoiceError] = useState("");
 
     const objectUrlRef = useRef(null);
     const audioRef = useRef(null);
@@ -84,6 +85,7 @@ const MessageBubble = ({ role, content, isLatestAssistantMessage }) => {
         }
 
         try {
+            setVoiceError("");
             setAudioState("loading");
 
             // Stop any other active voice playback globally
@@ -164,7 +166,7 @@ const MessageBubble = ({ role, content, isLatestAssistantMessage }) => {
 
         } catch (error) {
             console.error("Voice Generation Error:", error.message);
-            alert(`Voice Generation Failed: ${error.message}`);
+            setVoiceError(error.message || "Voice generation failed.");
             if (isMountedRef.current) {
                 setAudioState("idle");
             }
@@ -245,6 +247,18 @@ const MessageBubble = ({ role, content, isLatestAssistantMessage }) => {
                                     Speaking
                                 </span>
                             </div>
+                        )}
+
+                        {voiceError && (
+                            <span className="text-[10px] text-red-400 font-medium ml-2 animate-fade-in flex items-center gap-1.5">
+                                ⚠️ {voiceError}
+                                <button 
+                                    onClick={() => setVoiceError("")}
+                                    className="hover:text-white transition-colors cursor-pointer opacity-70 hover:opacity-100 font-bold ml-1 bg-transparent border-none outline-none"
+                                >
+                                    ✕
+                                </button>
+                            </span>
                         )}
                     </div>
                 )}
