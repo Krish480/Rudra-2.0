@@ -92,6 +92,7 @@ export default function LoginPage() {
             <input
               type="text"
               autoComplete="username"
+              autoFocus
               className="neo-input w-full px-4 py-3 rounded-xl text-sm focus:outline-none transition-all duration-300 bg-[var(--bg-input)] text-[var(--text-primary)] border-[var(--border-color)]"
               placeholder="Enter your username"
               value={username}
