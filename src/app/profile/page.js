@@ -9,6 +9,7 @@ export default function ProfilePage() {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
     const router = useRouter();
 
     useEffect(() => {
@@ -36,10 +37,14 @@ export default function ProfilePage() {
     }, [router]);
 
     const handleLogout = async () => {
+        if (isLoggingOut) return;
         try {
+            setIsLoggingOut(true);
             await fetch("/api/auth/logout", { method: "POST" });
         } catch (err) {
             console.error("Logout error:", err);
+        } finally {
+            setIsLoggingOut(false);
         }
         window.dispatchEvent(new Event("auth-change"));
         router.push("/login");
@@ -179,9 +184,10 @@ export default function ProfilePage() {
                 <div className="flex flex-col sm:flex-row gap-4 justify-end border-t border-[var(--border-color)] pt-8">
                     <button
                         onClick={handleLogout}
-                        className="glass-card border border-[var(--border-color)] hover:bg-red-500/10 hover:border-red-500/30 text-red-400 font-semibold px-6 py-3 rounded-xl text-xs uppercase tracking-widest transition-all duration-300 cursor-pointer text-center"
+                        disabled={isLoggingOut}
+                        className={`glass-card border border-[var(--border-color)] hover:bg-red-500/10 hover:border-red-500/30 text-red-400 font-semibold px-6 py-3 rounded-xl text-xs uppercase tracking-widest transition-all duration-300 text-center ${isLoggingOut ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
                     >
-                        Sign Out Account
+                        {isLoggingOut ? "Signing Out..." : "Sign Out Account"}
                     </button>
                     <Link
                         href="/"
