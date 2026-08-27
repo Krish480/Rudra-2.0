@@ -4,7 +4,7 @@ import { authenticateRequest } from "@/lib/auth";
 import { validatePositiveInt } from "@/lib/validation";
 import { logger } from "@/lib/logger";
 
-export async function GET(req, { params }) {
+export async function GET(req, context) {
     const requestId = logger.generateRequestId();
 
     try {
@@ -19,7 +19,8 @@ export async function GET(req, { params }) {
             return NextResponse.json({ message: "Invalid user token identity" }, { status: 401 });
         }
 
-        const conversationId = validatePositiveInt(params.id);
+        const { id } = await context.params;
+        const conversationId = validatePositiveInt(id);
         if (!conversationId) {
             return NextResponse.json({ message: "Invalid conversation ID" }, { status: 400 });
         }
