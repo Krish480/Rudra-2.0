@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import Image from "next/image";
 import MessageBubble from "./MessageBubble";
 
-export default function ChatArea({ messages, loading, isChatLoading }) {
+export default function ChatArea({ messages, loading, isChatLoading, onQuickAction }) {
     const chatEndRef = useRef(null);
 
     useEffect(() => {
@@ -65,28 +65,40 @@ export default function ChatArea({ messages, loading, isChatLoading }) {
 
                 {/* Quick Action Buttons */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6 max-w-xl w-full">
-                    <button className="glass-card hover-premium cursor-pointer text-left p-4 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]/30 select-none">
+                    <button 
+                        onClick={() => onQuickAction?.("Help me build a new web application step-by-step.")}
+                        className="glass-card hover-premium cursor-pointer text-left p-4 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]/30 select-none"
+                    >
                         <div className="font-semibold text-[var(--text-primary)] text-xs sm:text-sm mb-0.5 flex items-center gap-2">
                             <span>🚀</span> Build a Project
                         </div>
                         <div className="text-[10px] sm:text-xs text-[var(--text-muted)] leading-relaxed">Code a web app, server, or API step-by-step.</div>
                     </button>
 
-                    <button className="glass-card hover-premium cursor-pointer text-left p-4 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]/30 select-none">
+                    <button 
+                        onClick={() => onQuickAction?.("I need help debugging a coding error and reviewing my syntax.")}
+                        className="glass-card hover-premium cursor-pointer text-left p-4 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]/30 select-none"
+                    >
                         <div className="font-semibold text-[var(--text-primary)] text-xs sm:text-sm mb-0.5 flex items-center gap-2">
                             <span>💻</span> Coding Help
                         </div>
                         <div className="text-[10px] sm:text-xs text-[var(--text-muted)] leading-relaxed">Debug errors, review syntax, or write functions.</div>
                     </button>
 
-                    <button className="glass-card hover-premium cursor-pointer text-left p-4 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]/30 select-none">
+                    <button 
+                        onClick={() => onQuickAction?.("Can you help me summarize a complex topic and prepare a study plan?")}
+                        className="glass-card hover-premium cursor-pointer text-left p-4 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]/30 select-none"
+                    >
                         <div className="font-semibold text-[var(--text-primary)] text-xs sm:text-sm mb-0.5 flex items-center gap-2">
                             <span>📚</span> Study Assistant
                         </div>
                         <div className="text-[10px] sm:text-xs text-[var(--text-muted)] leading-relaxed">Summarize complex articles, or prepare for tests.</div>
                     </button>
 
-                    <button className="glass-card hover-premium cursor-pointer text-left p-4 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]/30 select-none">
+                    <button 
+                        onClick={() => onQuickAction?.("Help me review my resume structure and prepare for a mock interview.")}
+                        className="glass-card hover-premium cursor-pointer text-left p-4 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]/30 select-none"
+                    >
                         <div className="font-semibold text-[var(--text-primary)] text-xs sm:text-sm mb-0.5 flex items-center gap-2">
                             <span>🎯</span> Career Guidance
                         </div>
