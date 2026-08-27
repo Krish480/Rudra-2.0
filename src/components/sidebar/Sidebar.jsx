@@ -12,10 +12,12 @@ export default function Sidebar({
     conversations = [],
     activeConversation,
     createNewChat,
-    loadConversation
+    loadConversation,
+    isCreatingChat
 }) {
     const [user, setUser] = useState(null);
     const [menuOpen, setMenuOpen] = useState(false);
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
     const router = useRouter();
 
     // Authenticate and fetch user profile dynamically
@@ -41,10 +43,14 @@ export default function Sidebar({
     }, []);
 
     const handleLogout = async () => {
+        if (isLoggingOut) return;
         try {
+            setIsLoggingOut(true);
             await fetch("/api/auth/logout", { method: "POST" });
         } catch (err) {
             console.error("Logout error:", err);
+        } finally {
+            setIsLoggingOut(false);
         }
         setUser(null);
         setMenuOpen(false);
@@ -108,12 +114,14 @@ export default function Sidebar({
                     <div className="p-6 shrink-0">
                         <button
                             onClick={() => {
+                                if (isCreatingChat) return;
                                 createNewChat();
                                 setSidebarOpen(false);
                             }}
-                            className="neo-btn w-full px-4 py-3 rounded-xl font-semibold text-sm transition-all duration-300 cursor-pointer"
+                            disabled={isCreatingChat}
+                            className={`neo-btn w-full px-4 py-3 rounded-xl font-semibold text-sm transition-all duration-300 ${isCreatingChat ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
                         >
-                            + New Chat
+                            {isCreatingChat ? "Creating..." : "+ New Chat"}
                         </button>
                     </div>
 
@@ -176,9 +184,10 @@ export default function Sidebar({
                                     </Link>
                                     <button
                                         onClick={handleLogout}
-                                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-red-400 hover:bg-red-500/10 transition-all cursor-pointer text-left w-full border-none outline-none bg-transparent"
+                                        disabled={isLoggingOut}
+                                        className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-red-400 hover:bg-red-500/10 transition-all text-left w-full border-none outline-none bg-transparent ${isLoggingOut ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
                                     >
-                                        🚪 Sign Out
+                                        🚪 {isLoggingOut ? "Signing Out..." : "Sign Out"}
                                     </button>
                                 </>
                             ) : (
