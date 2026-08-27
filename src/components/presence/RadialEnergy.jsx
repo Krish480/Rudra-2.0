@@ -1,8 +1,11 @@
+/* eslint-disable react-hooks/purity */
 "use client";
 
 import { useRef, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+
+import { presenceAudioAnalyzer } from "../../lib/presenceAudio";
 
 export default function RadialEnergy({ state, reducedMotion, colorRef }) {
     const groupRef = useRef(null);
@@ -37,18 +40,30 @@ export default function RadialEnergy({ state, reducedMotion, colorRef }) {
         if (state === "thinking") stateMultiplier = 2.5;
         if (state === "listening") stateMultiplier = 1.5;
         if (state === "error") stateMultiplier = 0.2;
+        
+        const audioData = presenceAudioAnalyzer.getValues();
+        let audioOpacityMod = 0;
+        let audioScaleMod = 0;
+
+        if (state === "speaking" && !reducedMotion) {
+            audioOpacityMod = audioData.audioLevel * 0.3 + audioData.high * 0.1;
+            audioScaleMod = audioData.bass * 0.05;
+        }
 
         if (groupRef.current) {
             // Extremely slow majestic drift
             groupRef.current.rotation.y -= delta * speed * 0.5 * stateMultiplier;
             groupRef.current.rotation.z += delta * speed * 0.2 * stateMultiplier;
+            
+            const s = 1 + audioScaleMod;
+            groupRef.current.scale.set(s, s, s);
         }
 
         if (linesMatRef.current && colorRef.current) {
             linesMatRef.current.color.copy(colorRef.current);
             // Gentle pulsing effect
             const pulse = (Math.sin(_.clock.elapsedTime * 2.5) + 1) * 0.5; // 0 to 1
-            linesMatRef.current.opacity = (state === "error" ? 0.05 : 0.1) + pulse * (reducedMotion ? 0 : 0.1);
+            linesMatRef.current.opacity = (state === "error" ? 0.05 : 0.1) + pulse * (reducedMotion ? 0 : 0.1) + audioOpacityMod;
         }
     });
 

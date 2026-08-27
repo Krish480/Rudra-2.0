@@ -4,6 +4,8 @@ import { useRef, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 
+import { presenceAudioAnalyzer } from "../../lib/presenceAudio";
+
 export default function OrbitalRings({ state, reducedMotion, colorRef }) {
     const ringsGroupRef = useRef(null);
     const ringRefs = useRef([]);
@@ -43,13 +45,37 @@ export default function OrbitalRings({ state, reducedMotion, colorRef }) {
         if (state === "error") stateMultiplier = 0.2; 
 
         const effectiveSpeed = speed * stateMultiplier;
+        
+        const audioData = presenceAudioAnalyzer.getValues();
 
         ringRefs.current.forEach((ring, index) => {
             if (ring) {
                 const data = ringData[index];
-                ring.rotation.x += data.speedX * delta * 0.4 * effectiveSpeed;
-                ring.rotation.y += data.speedY * delta * 0.4 * effectiveSpeed;
-                ring.rotation.z += (data.speedX + data.speedY) * 0.1 * delta * effectiveSpeed;
+                
+                let localSpeedMod = 0;
+                let localScaleMod = 0;
+                
+                if (state === "speaking" && !reducedMotion) {
+                    if (data.radius < 2.5) {
+                        localSpeedMod = audioData.audioLevel * 1.5;
+                        localScaleMod = audioData.bass * 0.02;
+                    } else if (data.radius < 3.5) {
+                        localSpeedMod = audioData.mid * 1.0;
+                        localScaleMod = audioData.audioLevel * 0.015;
+                    } else {
+                        localSpeedMod = audioData.high * 0.8;
+                        localScaleMod = audioData.high * 0.01;
+                    }
+                }
+
+                const ringEffectiveSpeed = effectiveSpeed + localSpeedMod;
+
+                ring.rotation.x += data.speedX * delta * 0.4 * ringEffectiveSpeed;
+                ring.rotation.y += data.speedY * delta * 0.4 * ringEffectiveSpeed;
+                ring.rotation.z += (data.speedX + data.speedY) * 0.1 * delta * ringEffectiveSpeed;
+                
+                const s = 1 + localScaleMod;
+                ring.scale.set(s, s, s);
             }
         });
 

@@ -57,6 +57,9 @@ export default function RudraPresence({
             isMountedRef.current = false;
             cleanupAudio();
             cleanupRecognition();
+            import("../../lib/presenceAudio").then((mod) => {
+                mod.presenceAudioAnalyzer.cleanup();
+            });
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
@@ -121,7 +124,8 @@ export default function RudraPresence({
     const cleanupAudio = useCallback(() => {
         if (audioRef.current) {
             audioRef.current.pause();
-            audioRef.current = null;
+            audioRef.current.currentTime = 0;
+            audioRef.current.src = "";
         }
         if (objectUrlRef.current) {
             URL.revokeObjectURL(objectUrlRef.current);
@@ -282,8 +286,12 @@ export default function RudraPresence({
             }
             objectUrlRef.current = url;
 
-            const audio = new Audio(url);
-            audioRef.current = audio;
+            if (!audioRef.current) {
+                audioRef.current = new Audio();
+            }
+            
+            const audio = audioRef.current;
+            audio.src = url;
 
             audio.onended = () => {
                 if (isMountedRef.current) {
@@ -292,15 +300,18 @@ export default function RudraPresence({
                 }
                 URL.revokeObjectURL(url);
                 if (objectUrlRef.current === url) objectUrlRef.current = null;
-                audioRef.current = null;
             };
 
             audio.onerror = () => {
                 if (isMountedRef.current) setState(STATES.IDLE);
                 URL.revokeObjectURL(url);
                 if (objectUrlRef.current === url) objectUrlRef.current = null;
-                audioRef.current = null;
             };
+
+            // Initialize Audio Analyzer immediately before play
+            import("../../lib/presenceAudio").then((mod) => {
+                mod.presenceAudioAnalyzer.init(audio);
+            });
 
             audio.play();
         } catch {

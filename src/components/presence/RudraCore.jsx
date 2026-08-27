@@ -8,6 +8,8 @@ import PresenceParticles from "./PresenceParticles";
 import NeuralNetwork from "./NeuralNetwork";
 import RadialEnergy from "./RadialEnergy";
 
+import { presenceAudioAnalyzer } from "../../lib/presenceAudio";
+
 /**
  * Returns the target color based on the explicit presence state.
  * Using standard Rudra accents and cinematic variations.
@@ -42,6 +44,10 @@ export default function RudraCore({ state, reducedMotion }) {
         const speed = reducedMotion ? 0.1 : 1;
         timeRef.current += delta * speed;
         const time = timeRef.current;
+        
+        // Update audio analysis once per frame
+        const audioData = presenceAudioAnalyzer.update();
+        const isSpeaking = state === "speaking";
 
         // ── 1. Base Core Rotation ──────────────────────────────────
         if (coreGroupRef.current) {
@@ -58,6 +64,10 @@ export default function RudraCore({ state, reducedMotion }) {
         let targetS = 1;
         let pulseSpeed = 1;
         let baseLightIntensity = 2.5;
+        
+        // Audio multipliers
+        let audioScaleMod = 0;
+        let audioLightMod = 0;
 
         if (state === "listening") {
             targetS = 1.05;
@@ -67,10 +77,16 @@ export default function RudraCore({ state, reducedMotion }) {
             targetS = 1.1;
             pulseSpeed = 4;
             baseLightIntensity = 4.0;
-        } else if (state === "speaking") {
-            targetS = 1.08;
+        } else if (isSpeaking) {
+            targetS = 1.02; // Base scale smaller, driven by audio
             pulseSpeed = 3;
-            baseLightIntensity = 3.5;
+            baseLightIntensity = 3.0;
+            
+            // Apply restrained audio reactivity
+            if (!reducedMotion) {
+                audioScaleMod = audioData.audioLevel * 0.15 + audioData.bass * 0.1;
+                audioLightMod = audioData.audioLevel * 2.0;
+            }
         } else if (state === "error") {
             targetS = 0.95;
             pulseSpeed = 0;
@@ -78,7 +94,7 @@ export default function RudraCore({ state, reducedMotion }) {
         }
 
         // ── 3. Interpolate Scale & Color ─────────────────────────
-        targetScale.current = THREE.MathUtils.lerp(targetScale.current, targetS, delta * 3);
+        targetScale.current = THREE.MathUtils.lerp(targetScale.current, targetS + audioScaleMod, delta * 3);
         if (coreGroupRef.current) {
             coreGroupRef.current.scale.setScalar(targetScale.current);
         }
@@ -104,7 +120,7 @@ export default function RudraCore({ state, reducedMotion }) {
         
         if (lightRef.current) {
             lightRef.current.color.copy(currentColor.current);
-            lightRef.current.intensity = baseLightIntensity + (pulse * 2);
+            lightRef.current.intensity = baseLightIntensity + (pulse * 2) + audioLightMod;
         }
     });
 

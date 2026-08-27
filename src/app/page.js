@@ -94,18 +94,26 @@ export default function Home() {
     if (!id || !isAuthenticated) return;
     try {
       setIsChatLoading(true);
-      setMessages([]); // Clear previous messages immediately to avoid screen flashes
+      // Clear immediately ONLY if we are sure this is the current chat
+      if (activeConversationRef.current === id) {
+          setMessages([]); 
+      }
       const res = await fetch(`/api/messages/${id}`);
       if (res.ok) {
         const data = await res.json();
-        setMessages(data);
+        // Prevent stale data overwrite: only update if the conversation is still active
+        if (activeConversationRef.current === id) {
+            setMessages(data);
+        }
       } else if (res.status === 401 || res.status === 403) {
         router.push("/login");
       }
     } catch (error) {
       console.error("Failed to load messages:", error);
     } finally {
-      setIsChatLoading(false);
+      if (activeConversationRef.current === id) {
+          setIsChatLoading(false);
+      }
     }
   }, [isAuthenticated, router]);
 

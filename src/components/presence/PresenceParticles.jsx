@@ -1,8 +1,11 @@
+/* eslint-disable react-hooks/purity */
 "use client";
 
 import { useRef, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+
+import { presenceAudioAnalyzer } from "../../lib/presenceAudio";
 
 export default function PresenceParticles({ state, reducedMotion, colorRef }) {
     const pointsRef = useRef(null);
@@ -34,17 +37,29 @@ export default function PresenceParticles({ state, reducedMotion, colorRef }) {
         if (state === "thinking") stateMultiplier = 3.0;
         if (state === "speaking") stateMultiplier = 2.0;
         if (state === "error") stateMultiplier = 0.1;
+        
+        const audioData = presenceAudioAnalyzer.getValues();
+        let audioOpacityMod = 0;
+        let audioScaleMod = 0;
+
+        if (state === "speaking" && !reducedMotion) {
+            audioOpacityMod = audioData.audioLevel * 0.2;
+            audioScaleMod = audioData.audioLevel * 0.02;
+        }
 
         if (pointsRef.current) {
             // Very slow cosmic drift
             pointsRef.current.rotation.y += delta * speed * stateMultiplier;
             pointsRef.current.rotation.x += delta * speed * 0.4 * stateMultiplier;
             pointsRef.current.rotation.z -= delta * speed * 0.2 * stateMultiplier;
+            
+            const s = 1 + audioScaleMod;
+            pointsRef.current.scale.set(s, s, s);
         }
 
         if (materialRef.current && colorRef.current) {
             materialRef.current.color.copy(colorRef.current);
-            materialRef.current.opacity = state === "error" ? 0.1 : 0.35;
+            materialRef.current.opacity = (state === "error" ? 0.1 : 0.35) + audioOpacityMod;
         }
     });
 

@@ -1,8 +1,11 @@
+/* eslint-disable react-hooks/purity */
 "use client";
 
 import { useRef, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+
+import { presenceAudioAnalyzer } from "../../lib/presenceAudio";
 
 export default function NeuralNetwork({ state, reducedMotion, colorRef }) {
     const groupRef = useRef(null);
@@ -87,22 +90,36 @@ export default function NeuralNetwork({ state, reducedMotion, colorRef }) {
         if (state === "thinking") stateMultiplier = 2.0;
         if (state === "speaking") stateMultiplier = 1.5;
         if (state === "error") stateMultiplier = 0.1;
+        
+        const audioData = presenceAudioAnalyzer.getValues();
+        let audioPointsOpacity = 0;
+        let audioLinesOpacity = 0;
+        let audioScaleMod = 0;
+        
+        if (state === "speaking" && !reducedMotion) {
+            audioPointsOpacity = audioData.audioLevel * 0.4;
+            audioLinesOpacity = audioData.mid * 0.25;
+            audioScaleMod = audioData.bass * 0.02;
+        }
 
         if (groupRef.current) {
             // Tiny, slow breathing/drifting motion
             const time = _.clock.elapsedTime * speed * stateMultiplier;
             groupRef.current.rotation.y = Math.sin(time * 0.4) * 0.08;
             groupRef.current.rotation.x = Math.cos(time * 0.3) * 0.04;
+            
+            const s = 1 + audioScaleMod;
+            groupRef.current.scale.setScalar(s);
         }
 
         if (pointsMatRef.current && colorRef.current) {
             pointsMatRef.current.color.copy(colorRef.current);
-            pointsMatRef.current.opacity = (state === "error" ? 0.2 : 0.7) + Math.sin(_.clock.elapsedTime * 2) * (reducedMotion ? 0 : 0.15);
+            pointsMatRef.current.opacity = (state === "error" ? 0.2 : 0.7) + Math.sin(_.clock.elapsedTime * 2) * (reducedMotion ? 0 : 0.15) + audioPointsOpacity;
         }
 
         if (linesMatRef.current && colorRef.current) {
             linesMatRef.current.color.copy(colorRef.current);
-            linesMatRef.current.opacity = (state === "error" ? 0.05 : 0.15) + Math.cos(_.clock.elapsedTime * 3) * (reducedMotion ? 0 : 0.08);
+            linesMatRef.current.opacity = (state === "error" ? 0.05 : 0.15) + Math.cos(_.clock.elapsedTime * 3) * (reducedMotion ? 0 : 0.08) + audioLinesOpacity;
         }
     });
 
