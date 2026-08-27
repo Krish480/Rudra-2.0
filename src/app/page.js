@@ -6,6 +6,7 @@ import Sidebar from "@/components/sidebar/Sidebar";
 import ChatArea from "@/components/chat/ChatArea";
 import ChatInput from "@/components/chat/ChatInput";
 import Header from "@/components/layout/Header";
+import RudraPresence from "@/components/presence/RudraPresence";
 
 export default function Home() {
   const router = useRouter();
@@ -16,9 +17,15 @@ export default function Home() {
   const [activeConversation, setActiveConversation] = useState(null);
   const [isAiResponding, setIsAiResponding] = useState(false);
   const [isChatLoading, setIsChatLoading] = useState(false);
+  const [isCreatingChat, setIsCreatingChat] = useState(false);
+  const [error, setError] = useState(null);
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isAuthChecked, setIsAuthChecked] = useState(false);
+
+  // Presence Mode state
+  const [presenceOpen, setPresenceOpen] = useState(false);
+  const [presenceReply, setPresenceReply] = useState(null);
 
   const activeConversationRef = useRef(activeConversation);
   useEffect(() => {
@@ -111,7 +118,9 @@ export default function Home() {
 
   /* Create New Chat manually */
   const createNewChat = async () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || isCreatingChat) return;
+
+    setError(null);
 
     if (chatAbortControllerRef.current) {
       chatAbortControllerRef.current.abort();
@@ -120,6 +129,7 @@ export default function Home() {
     setIsAiResponding(false);
 
     try {
+      setIsCreatingChat(true);
       const res = await fetch("/api/conversations", {
         method: "POST"
       });
@@ -135,9 +145,11 @@ export default function Home() {
 
       setActiveConversation(data.conversationId);
       setMessages([]);
-    } catch (error) {
-      console.error(error);
-      alert("Could not create a new chat. Please try again.");
+    } catch (err) {
+      console.error(err);
+      setError("Could not create a new chat. Please try again.");
+    } finally {
+      setIsCreatingChat(false);
     }
   };
 
@@ -151,10 +163,12 @@ export default function Home() {
     setActiveConversation(id);
   };
 
-  /* Send Message */
-  const sendMessage = async () => {
-    const textToSend = message.trim();
+  /* ── Core Send Logic (shared by normal chat + presence) ── */
+
+  const sendMessageCore = useCallback(async (textToSend, { isPresence = false } = {}) => {
     if (!textToSend || !isAuthenticated || isAiResponding) return;
+
+    setError(null);
 
     if (chatAbortControllerRef.current) {
       chatAbortControllerRef.current.abort();
@@ -163,6 +177,7 @@ export default function Home() {
     chatAbortControllerRef.current = controller;
 
     let conversationId = activeConversation;
+    let userMessage = null;
 
     try {
       setIsAiResponding(true);
@@ -193,13 +208,15 @@ export default function Home() {
       }
 
       // Add user message to UI immediately for responsive feel
-      const userMessage = {
+      userMessage = {
         id: `temp-user-${Date.now()}-${Math.random()}`,
         role: "user",
         content: textToSend
       };
       setMessages(prev => [...prev, userMessage]);
-      setMessage("");
+      if (!isPresence) {
+        setMessage("");
+      }
 
       const res = await fetch("/api/chat", {
         method: "POST",
@@ -241,18 +258,59 @@ export default function Home() {
         );
       }
 
-    } catch (error) {
-      if (error.name === "AbortError") {
+      // If this is a Presence Mode message, surface the reply
+      if (isPresence) {
+        setPresenceReply(data.reply);
+      }
+
+    } catch (err) {
+      if (err.name === "AbortError") {
         return;
       }
-      console.error("Send Message Error:", error);
-      alert(error.message || "Connection error. Failed to send message.");
+      console.error("Send Message Error:", err);
+      const errMsg = err.message || "Connection error. Failed to send message.";
+      setError(errMsg);
+
+      if (!isPresence) {
+        // Restore user's message to composer
+        setMessage(textToSend);
+      }
+      // Remove the optimistically added user message from messages list
+      if (userMessage) {
+        setMessages(prev => prev.filter(m => m.id !== userMessage.id));
+      }
     } finally {
       if (activeConversationRef.current === conversationId) {
         setIsAiResponding(false);
       }
     }
-  };
+  }, [isAuthenticated, isAiResponding, activeConversation]);
+
+  /* Normal chat send — wraps core with trimmed message */
+  const sendMessage = useCallback(async () => {
+    const textToSend = message.trim();
+    if (!textToSend) return;
+    await sendMessageCore(textToSend, { isPresence: false });
+  }, [message, sendMessageCore]);
+
+  /* Presence mode send — takes text directly */
+  const sendPresenceMessage = useCallback(async (text) => {
+    await sendMessageCore(text, { isPresence: true });
+  }, [sendMessageCore]);
+
+  /* Presence mode handlers */
+  const openPresence = useCallback(() => {
+    setPresenceOpen(true);
+  }, []);
+
+  const closePresence = useCallback(() => {
+    setPresenceOpen(false);
+    setPresenceReply(null);
+  }, []);
+
+  const clearPresenceReply = useCallback(() => {
+    setPresenceReply(null);
+  }, []);
 
   if (!isAuthChecked || !isAuthenticated) {
     return (
@@ -279,7 +337,7 @@ export default function Home() {
       {/* Main Chat Frame */}
       <main className="absolute inset-0 z-10 flex flex-col overflow-hidden">
         {/* Scrollable messages container */}
-        <ChatArea messages={messages} loading={isAiResponding} isChatLoading={isChatLoading} />
+        <ChatArea messages={messages} loading={isAiResponding} isChatLoading={isChatLoading} onQuickAction={setMessage} />
       </main>
 
       {/* Dedicated Fixed Bottom Input Dock */}
@@ -288,6 +346,19 @@ export default function Home() {
         setMessage={setMessage}
         sendMessage={sendMessage}
         loading={isAiResponding}
+        error={error}
+        setError={setError}
+        onActivatePresence={openPresence}
+      />
+
+      {/* Rudra Presence Mode Overlay */}
+      <RudraPresence
+        isOpen={presenceOpen}
+        onClose={closePresence}
+        sendPresenceMessage={sendPresenceMessage}
+        isAiResponding={isAiResponding}
+        presenceReply={presenceReply}
+        clearPresenceReply={clearPresenceReply}
       />
 
       {/* Sidebar Drawer Panel */}
@@ -298,6 +369,7 @@ export default function Home() {
         activeConversation={activeConversation}
         createNewChat={createNewChat}
         loadConversation={loadConversation}
+        isCreatingChat={isCreatingChat}
       />
     </div>
   );
