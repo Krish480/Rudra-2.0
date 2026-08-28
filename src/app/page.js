@@ -28,6 +28,8 @@ export default function Home() {
   const [presenceReply, setPresenceReply] = useState(null);
 
   const activeConversationRef = useRef(activeConversation);
+  const skipFetchRef = useRef(null);
+
   useEffect(() => {
     activeConversationRef.current = activeConversation;
   }, [activeConversation]);
@@ -89,20 +91,20 @@ export default function Home() {
     fetchConversations();
   }, [isAuthenticated, isAuthChecked, router]);
 
+  const latestFetchIdRef = useRef(null);
+
   /* Fetch Messages for a given conversation ID */
   const fetchMessages = useCallback(async (id) => {
     if (!id || !isAuthenticated) return;
+    latestFetchIdRef.current = id;
     try {
       setIsChatLoading(true);
-      // Clear immediately ONLY if we are sure this is the current chat
-      if (activeConversationRef.current === id) {
-          setMessages([]); 
-      }
+      setMessages([]); 
       const res = await fetch(`/api/messages/${id}`);
       if (res.ok) {
         const data = await res.json();
         // Prevent stale data overwrite: only update if the conversation is still active
-        if (activeConversationRef.current === id) {
+        if (latestFetchIdRef.current === id) {
             setMessages(data);
         }
       } else if (res.status === 401 || res.status === 403) {
@@ -111,7 +113,7 @@ export default function Home() {
     } catch (error) {
       console.error("Failed to load messages:", error);
     } finally {
-      if (activeConversationRef.current === id) {
+      if (latestFetchIdRef.current === id) {
           setIsChatLoading(false);
       }
     }
@@ -120,7 +122,11 @@ export default function Home() {
   /* Load Messages When Chat Changes */
   useEffect(() => {
     if (isAuthChecked && isAuthenticated && activeConversation) {
-      fetchMessages(activeConversation);
+      if (skipFetchRef.current === activeConversation) {
+        skipFetchRef.current = null;
+      } else {
+        fetchMessages(activeConversation);
+      }
     }
   }, [activeConversation, isAuthenticated, isAuthChecked, fetchMessages]);
 
@@ -151,6 +157,7 @@ export default function Home() {
         ...prev
       ]);
 
+      skipFetchRef.current = data.conversationId;
       setActiveConversation(data.conversationId);
       setMessages([]);
     } catch (err) {
@@ -206,6 +213,7 @@ export default function Home() {
         }
 
         conversationId = data.conversationId;
+        skipFetchRef.current = conversationId;
         setActiveConversation(conversationId);
 
         // Instantly update sidebar state so the new conversation list item shows up

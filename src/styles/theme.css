@@ -1,53 +1,140 @@
 /* ==========================================================================
-   CENTRALIZED THEME SYSTEM (SEMANTIC TOKENS)
+   RUDRA 2.0 — GLOBAL DESIGN SYSTEM & THEME TOKENS
    ========================================================================== */
 
 :root {
-  /* DARK THEME TOKENS (Default) */
-  --bg-main: #090d16;
-  --bg-sidebar: #05080e;
-  --bg-header: rgba(9, 13, 22, 0.45);
-  --bg-card: #111827;
-  --bg-hover: rgba(255, 255, 255, 0.04);
-  --bg-input: rgba(31, 41, 55, 0.4);
+  /* =========================
+     COLOR PALETTE (DARK - Default)
+     ========================= */
+  /* Primary Accent: Rudra Orange */
+  --rudra-accent: #FE7B2B;
+  --rudra-accent-soft: rgba(254, 123, 43, 0.15);
+  --rudra-accent-bright: #FF9B5E;
+
+  /* Surfaces */
+  --bg-main: #090B10;            /* Very deep charcoal/cosmic dark for global bg */
+  --bg-surface: #11141D;         /* Slightly elevated surface (e.g., sidebar) */
+  --bg-surface-elevated: #1A1F2C;/* Cards / panels / interactive containers */
+  --bg-surface-hover: rgba(255, 255, 255, 0.04); /* Subtle hover for surfaces */
+
+  /* Typography */
+  --text-primary: #F3F4F6;       /* Warm white for high readability */
+  --text-secondary: #D1D5DB;     /* Light gray for secondary text */
+  --text-muted: #9CA3AF;         /* Muted warm gray for hints/placeholders */
+
+  /* Borders */
+  --border-subtle: rgba(255, 255, 255, 0.05); /* Very thin, nearly invisible */
+  --border-default: rgba(255, 255, 255, 0.1); /* Standard structural border */
+  --border-accent: rgba(254, 123, 43, 0.3);   /* Accentuated focus/active borders */
+
+  /* Semantic Feedback */
+  --danger: #EF4444;
+  --success: #10B981;
+  --warning: #F59E0B;
+
+  /* =========================
+     SPACING SYSTEM
+     ========================= */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-8: 48px;
+
+  /* =========================
+     RADIUS SYSTEM (Restrained / Technical)
+     ========================= */
+  --radius-sm: 4px;      /* Minimal curve for precise UI like checkboxes */
+  --radius-md: 8px;      /* Standard button/input radius */
+  --radius-lg: 12px;     /* Small cards */
+  --radius-xl: 16px;     /* Large panels/modals */
+  --radius-full: 9999px; /* Pill buttons / avatars */
+
+  /* =========================
+     MOTION SYSTEM
+     ========================= */
+  --duration-fast: 150ms;
+  --duration-normal: 300ms;
+  --duration-slow: 500ms;
+  --ease-default: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* =========================
+     GLOW SYSTEM (Restrained)
+     ========================= */
+  --glow-ambient: 0 0 20px rgba(254, 123, 43, 0.05);
+  --glow-focus: 0 0 0 2px rgba(254, 123, 43, 0.3);
+  --glow-active: 0 0 15px rgba(254, 123, 43, 0.25);
+
+  /* =========================
+     LEGACY FALLBACKS 
+     (To preserve existing UI until fully refactored in future tasks)
+     ========================= */
+  --bg-sidebar: var(--bg-surface);
+  --bg-header: rgba(9, 11, 16, 0.65);
+  --bg-card: var(--bg-surface-elevated);
+  --bg-hover: var(--bg-surface-hover);
+  --bg-input: rgba(0, 0, 0, 0.2);
   
-  --text-primary: #ffffff;
-  --text-secondary: #d1d5db;
-  --text-muted: #9ca3af;
+  --border-color: var(--border-default);
+  --accent-color: var(--rudra-accent);
+  --accent-glow: rgba(254, 123, 43, 0.15);
   
-  --border-color: rgba(31, 41, 55, 0.6);
-  --accent-color: #f97316;
-  --accent-glow: rgba(249, 115, 22, 0.15);
+  --glass-bg: rgba(17, 20, 29, 0.6);
+  --glass-border: var(--border-subtle);
   
-  --glass-bg: rgba(17, 24, 39, 0.6);
-  --glass-border: rgba(255, 255, 255, 0.05);
-  
-  --bg-futuristic: radial-gradient(circle at 10% 20%, rgba(15, 23, 42, 1) 0%, rgba(9, 13, 22, 1) 90%);
-  --aura-opacity: 0.18;
+  --bg-futuristic: radial-gradient(circle at 10% 20%, #11141D 0%, #090B10 90%);
+  --aura-opacity: 0.15;
   --header-height: 72px;
 }
 
 :root.light {
-  /* LIGHT THEME TOKENS */
-  --bg-main: #f8fafc;
-  --bg-sidebar: #ffffff;
-  --bg-header: rgba(248, 250, 252, 0.65);
-  --bg-card: #ffffff;
-  --bg-hover: rgba(0, 0, 0, 0.03);
-  --bg-input: rgba(241, 245, 249, 0.8);
-  
-  --text-primary: #0f172a;
+  /* =========================
+     COLOR PALETTE (LIGHT)
+     ========================= */
+  --rudra-accent: #E35D10; /* Slightly deeper orange for contrast on light */
+  --rudra-accent-soft: rgba(227, 93, 16, 0.1);
+  --rudra-accent-bright: #FE7B2B;
+
+  /* Surfaces */
+  --bg-main: #F8FAFC; 
+  --bg-surface: #FFFFFF;
+  --bg-surface-elevated: #F1F5F9; 
+  --bg-surface-hover: rgba(0, 0, 0, 0.04);
+
+  /* Typography */
+  --text-primary: #0F172A;
   --text-secondary: #334155;
-  --text-muted: #64748b;
+  --text-muted: #64748B;
+
+  /* Borders */
+  --border-subtle: rgba(0, 0, 0, 0.05);
+  --border-default: rgba(0, 0, 0, 0.1);
+  --border-accent: rgba(227, 93, 16, 0.3);
+
+  /* Glow */
+  --glow-ambient: 0 0 20px rgba(227, 93, 16, 0.03);
+  --glow-focus: 0 0 0 2px rgba(227, 93, 16, 0.25);
+  --glow-active: 0 0 15px rgba(227, 93, 16, 0.15);
+
+  /* =========================
+     LEGACY FALLBACKS (Light)
+     ========================= */
+  --bg-sidebar: var(--bg-surface);
+  --bg-header: rgba(248, 250, 252, 0.85);
+  --bg-card: var(--bg-surface-elevated);
+  --bg-hover: var(--bg-surface-hover);
+  --bg-input: #FFFFFF;
   
-  --border-color: rgba(226, 232, 240, 0.8);
-  --accent-color: #ea580c;
-  --accent-glow: rgba(234, 88, 12, 0.1);
+  --border-color: var(--border-default);
+  --accent-color: var(--rudra-accent);
+  --accent-glow: rgba(227, 93, 16, 0.1);
   
   --glass-bg: rgba(255, 255, 255, 0.7);
-  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-border: var(--border-subtle);
   
-  --bg-futuristic: radial-gradient(circle at 10% 20%, rgba(248, 250, 252, 1) 0%, rgba(241, 245, 249, 1) 90%);
+  --bg-futuristic: radial-gradient(circle at 10% 20%, #F8FAFC 0%, #F1F5F9 90%);
   --aura-opacity: 0.04;
-  --header-height: 72px;
 }

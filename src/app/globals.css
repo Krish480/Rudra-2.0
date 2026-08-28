@@ -328,9 +328,9 @@ html, body {
 .rudra-presence-backdrop {
   background: radial-gradient(
     ellipse at 50% 40%,
-    rgba(9, 13, 22, 0.92) 0%,
-    rgba(5, 8, 14, 0.97) 50%,
-    rgba(0, 0, 0, 0.99) 100%
+    rgba(9, 13, 22, 1) 0%,
+    rgba(5, 8, 14, 1) 50%,
+    rgba(0, 0, 0, 1) 100%
   );
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);

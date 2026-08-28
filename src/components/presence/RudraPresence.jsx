@@ -41,6 +41,8 @@ export default function RudraPresence({
     const audioRef = useRef(null);
     const objectUrlRef = useRef(null);
     const isMountedRef = useRef(true);
+    const transcriptRef = useRef("");
+    const hasErrorRef = useRef(false);
     const inputRef = useRef(null);
     const closeBtnRef = useRef(null);
     const sendPresenceMessageRef = useRef(sendPresenceMessage);
@@ -72,10 +74,14 @@ export default function RudraPresence({
             setErrorText("");
             setInputText("");
             setTranscript("");
+            
             // Focus the close button or input after mount
             requestAnimationFrame(() => {
                 inputRef.current?.focus();
             });
+            
+            // Automatic Greeting
+            speakResponse("Hello, this is Rudra. How may I help you?");
         } else {
             cleanupAudio();
             cleanupRecognition();
@@ -138,6 +144,8 @@ export default function RudraPresence({
             try { recognitionRef.current.abort(); } catch { /* noop */ }
             recognitionRef.current = null;
         }
+        transcriptRef.current = "";
+        recognitionActiveRef.current = false;
     }, []);
 
     /* ── Close handler ─────────────────────────────── */
@@ -148,9 +156,17 @@ export default function RudraPresence({
         onClose();
     }, [onClose, cleanupAudio, cleanupRecognition]);
 
+    const stateRef = useRef(state);
+    const recognitionActiveRef = useRef(false);
+
+    useEffect(() => {
+        stateRef.current = state;
+    }, [state]);
+
     /* ── Speech Recognition (STT) ──────────────────── */
     const startListening = useCallback(() => {
-        if (state === STATES.LISTENING || state === STATES.THINKING) return;
+        if (stateRef.current === STATES.LISTENING || stateRef.current === STATES.THINKING) return;
+        if (recognitionActiveRef.current || recognitionRef.current) return;
 
         const SpeechRecognition = typeof window !== "undefined"
             ? window.SpeechRecognition || window.webkitSpeechRecognition
@@ -169,6 +185,10 @@ export default function RudraPresence({
         recognition.interimResults = true;
         recognition.lang = "en-US";
 
+        recognition.onstart = () => {
+            recognitionActiveRef.current = true;
+        };
+
         recognition.onresult = (event) => {
             let interimTranscript = "";
             let finalTranscript = "";
@@ -182,19 +202,36 @@ export default function RudraPresence({
             }
             if (finalTranscript) {
                 setTranscript(finalTranscript);
+                transcriptRef.current = finalTranscript;
                 setStatusText(finalTranscript);
             } else if (interimTranscript) {
+                transcriptRef.current = interimTranscript;
                 setStatusText(interimTranscript + "...");
             }
         };
 
         recognition.onerror = (event) => {
+            console.error("Speech Recognition Error:", event.error, event.message);
+            hasErrorRef.current = true;
+            
             if (event.error === "not-allowed" || event.error === "permission-denied") {
                 setState(STATES.ERROR);
-                setErrorText("Microphone access denied. Please allow microphone permission.");
+                setErrorText("Microphone permission was denied.");
             } else if (event.error === "no-speech") {
                 setState(STATES.IDLE);
-                setStatusText("No speech detected. Try again.");
+                setStatusText("No speech detected. Please try again.");
+            } else if (event.error === "audio-capture") {
+                setState(STATES.ERROR);
+                setErrorText("Microphone could not be accessed.");
+            } else if (event.error === "network") {
+                setState(STATES.ERROR);
+                setErrorText("Speech recognition service is unavailable (check browser support or network).");
+            } else if (event.error === "service-not-allowed") {
+                setState(STATES.ERROR);
+                setErrorText("Speech recognition service not allowed.");
+            } else if (event.error === "language-not-supported") {
+                setState(STATES.ERROR);
+                setErrorText("Language not supported.");
             } else if (event.error !== "aborted") {
                 setState(STATES.ERROR);
                 setErrorText("Could not recognize speech. Please try again.");
@@ -202,26 +239,25 @@ export default function RudraPresence({
         };
 
         recognition.onend = () => {
+            recognitionActiveRef.current = false;
             if (!isMountedRef.current) return;
             recognitionRef.current = null;
 
-            setTranscript((currentTranscript) => {
-                if (currentTranscript.trim()) {
-                    const trimmed = currentTranscript.trim();
-                    setTimeout(() => {
-                        if (isMountedRef.current) {
-                            setState(STATES.THINKING);
-                            setStatusText("Processing your request...");
-                            setInputText("");
-                            sendPresenceMessageRef.current(trimmed);
-                        }
-                    }, 100);
-                } else {
+            const textToProcess = (transcriptRef.current || "").trim();
+            setTranscript("");
+            transcriptRef.current = "";
+            
+            if (stateRef.current === STATES.LISTENING) {
+                if (textToProcess) {
+                    setState(STATES.THINKING);
+                    setStatusText("Processing your request...");
+                    setInputText("");
+                    sendPresenceMessageRef.current(textToProcess);
+                } else if (!hasErrorRef.current) {
                     setState(STATES.IDLE);
                     setStatusText("How can I help you?");
                 }
-                return "";
-            });
+            }
         };
 
         recognitionRef.current = recognition;
@@ -232,11 +268,19 @@ export default function RudraPresence({
             setStatusText("Listening...");
             setErrorText("");
             setTranscript("");
-        } catch {
-            setState(STATES.ERROR);
-            setErrorText("Failed to start voice input.");
+            transcriptRef.current = "";
+            hasErrorRef.current = false;
+        } catch (e) {
+            recognitionActiveRef.current = false;
+            recognitionRef.current = null;
+            if (e.name === "InvalidStateError") {
+                console.warn("Speech recognition already started.");
+            } else {
+                setState(STATES.ERROR);
+                setErrorText("Failed to start voice input.");
+            }
         }
-    }, [state, cleanupAudio]);
+    }, [cleanupAudio]);
 
     const stopListening = useCallback(() => {
         if (recognitionRef.current) {
@@ -295,15 +339,17 @@ export default function RudraPresence({
 
             audio.onended = () => {
                 if (isMountedRef.current) {
-                    setState(STATES.IDLE);
-                    setStatusText("How can I help you?");
+                    startListening();
                 }
                 URL.revokeObjectURL(url);
                 if (objectUrlRef.current === url) objectUrlRef.current = null;
             };
 
             audio.onerror = () => {
-                if (isMountedRef.current) setState(STATES.IDLE);
+                if (isMountedRef.current) {
+                    setState(STATES.IDLE);
+                    setStatusText("How can I help you?");
+                }
                 URL.revokeObjectURL(url);
                 if (objectUrlRef.current === url) objectUrlRef.current = null;
             };
@@ -317,7 +363,7 @@ export default function RudraPresence({
         } catch {
             if (isMountedRef.current) setState(STATES.IDLE);
         }
-    }, [cleanupAudio]);
+    }, [cleanupAudio, startListening]);
 
     /* ── Retry from error ──────────────────────────── */
     const handleRetry = useCallback(() => {
@@ -445,38 +491,6 @@ export default function RudraPresence({
                         )}
                     </div>
 
-                    {/* ── TEXT INPUT ─────────────────────────── */}
-                    <div className="w-full max-w-md px-4 sm:px-6 mt-2">
-                        <div className="flex items-center gap-2 p-2.5 sm:p-3 rounded-2xl bg-white/[0.04] border border-white/[0.08] backdrop-blur-sm transition-all duration-300 focus-within:border-[var(--accent-color)]/40 focus-within:shadow-[0_0_15px_var(--accent-glow)]">
-                            <input
-                                ref={inputRef}
-                                type="text"
-                                placeholder="Type to Rudra..."
-                                value={inputText}
-                                onChange={(e) => setInputText(e.target.value)}
-                                onKeyDown={(e) => {
-                                    if (e.key === "Enter" && inputText.trim()) {
-                                        e.preventDefault();
-                                        handleSendMessage(inputText.trim());
-                                    }
-                                }}
-                                disabled={isThinking}
-                                className="flex-1 bg-transparent outline-none text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)]/50 font-medium px-2 py-1.5 min-w-0"
-                            />
-                            {inputText.trim() && (
-                                <button
-                                    onClick={() => handleSendMessage(inputText.trim())}
-                                    disabled={isThinking}
-                                    aria-label="Send message"
-                                    className="p-2 rounded-xl bg-[var(--accent-color)] text-white hover:shadow-[0_0_12px_var(--accent-glow)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer shrink-0"
-                                >
-                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                                    </svg>
-                                </button>
-                            )}
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>

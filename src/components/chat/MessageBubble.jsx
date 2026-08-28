@@ -41,14 +41,15 @@ const MessageBubble = ({ role, content, isLatestAssistantMessage }) => {
             setIsStreaming(true);
             setDisplayedContent("");
 
-            const words = content.split(" ");
+            const words = (content || "").split(" ");
             let currentWordIndex = 0;
 
             const interval = setInterval(() => {
                 if (currentWordIndex < words.length) {
+                    const wordToAdd = words[currentWordIndex];
                     setDisplayedContent((prev) => {
                         const nextSpace = prev ? " " : "";
-                        return prev + nextSpace + words[currentWordIndex];
+                        return prev + nextSpace + wordToAdd;
                     });
                     currentWordIndex++;
                 } else {
@@ -59,7 +60,7 @@ const MessageBubble = ({ role, content, isLatestAssistantMessage }) => {
 
             return () => clearInterval(interval);
         } else {
-            setDisplayedContent(content);
+            setDisplayedContent(content || "");
             setIsStreaming(false);
         }
     }, [content, role, isLatestAssistantMessage]);
