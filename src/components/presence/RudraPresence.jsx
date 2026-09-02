@@ -23,6 +23,9 @@ const STATES = {
     ERROR: "error",
 };
 
+/** Maximum consecutive recognition restarts without a result before giving up. */
+const MAX_RESTART_ATTEMPTS = 3;
+
 export default function RudraPresence({
     isOpen,
     onClose,
@@ -46,11 +49,30 @@ export default function RudraPresence({
     const inputRef = useRef(null);
     const closeBtnRef = useRef(null);
     const sendPresenceMessageRef = useRef(sendPresenceMessage);
+    const stateRef = useRef(state);
+    const recognitionActiveRef = useRef(false);
+    /** Tracks consecutive recognition sessions that ended without a result. */
+    const restartCountRef = useRef(0);
 
-    // Keep ref in sync
+    // Keep sendPresenceMessage ref in sync
     useEffect(() => {
         sendPresenceMessageRef.current = sendPresenceMessage;
     }, [sendPresenceMessage]);
+
+    /**
+     * Synchronous state transition — updates stateRef.current immediately
+     * AND schedules the React state update. This ensures that any code
+     * reading stateRef.current after a transition sees the new value
+     * without waiting for React's async commit cycle.
+     */
+    const transitionState = useCallback((nextState) => {
+        const prev = stateRef.current;
+        stateRef.current = nextState;
+        setState(nextState);
+        if (prev !== nextState) {
+            console.log(`[PRESENCE STATE] ${prev} → ${nextState}`);
+        }
+    }, []);
 
     /* ── Mount / Unmount ───────────────────────────── */
     useEffect(() => {
@@ -69,11 +91,13 @@ export default function RudraPresence({
     /* ── Focus management when opening ─────────────── */
     useEffect(() => {
         if (isOpen) {
-            setState(STATES.IDLE);
+            console.log("[PRESENCE 01] Presence opened");
+            transitionState(STATES.IDLE);
             setStatusText("How can I help you?");
             setErrorText("");
             setInputText("");
             setTranscript("");
+            restartCountRef.current = 0;
             
             // Focus the close button or input after mount
             requestAnimationFrame(() => {
@@ -81,6 +105,7 @@ export default function RudraPresence({
             });
             
             // Automatic Greeting
+            console.log("[PRESENCE 02] Greeting started");
             speakResponse("Hello, this is Rudra. How may I help you?");
         } else {
             cleanupAudio();
@@ -105,17 +130,17 @@ export default function RudraPresence({
     /* ── React to AI responding state from parent ──── */
     useEffect(() => {
         if (!isOpen) return;
-        if (isAiResponding && state !== STATES.THINKING) {
-            setState(STATES.THINKING);
+        if (isAiResponding && stateRef.current !== STATES.THINKING) {
+            transitionState(STATES.THINKING);
             setStatusText("Processing your request...");
         }
-    }, [isAiResponding, isOpen, state]);
+    }, [isAiResponding, isOpen, state, transitionState]);
 
     /* ── React to presenceReply from parent ─────────── */
     useEffect(() => {
         if (!isOpen || !presenceReply) return;
 
-        setState(STATES.IDLE);
+        transitionState(STATES.IDLE);
         setStatusText(presenceReply.length > 120 ? presenceReply.slice(0, 117) + "..." : presenceReply);
 
         // Auto-TTS: speak the reply
@@ -129,6 +154,8 @@ export default function RudraPresence({
     /* ── Cleanup helpers ───────────────────────────── */
     const cleanupAudio = useCallback(() => {
         if (audioRef.current) {
+            audioRef.current.onended = null;
+            audioRef.current.onerror = null;
             audioRef.current.pause();
             audioRef.current.currentTime = 0;
             audioRef.current.src = "";
@@ -140,8 +167,15 @@ export default function RudraPresence({
     }, []);
 
     const cleanupRecognition = useCallback(() => {
+        console.log("[PRESENCE STT 11] cleanup called");
         if (recognitionRef.current) {
-            try { recognitionRef.current.abort(); } catch { /* noop */ }
+            try {
+                recognitionRef.current.onstart = null;
+                recognitionRef.current.onresult = null;
+                recognitionRef.current.onerror = null;
+                recognitionRef.current.onend = null;
+                recognitionRef.current.abort();
+            } catch { /* noop */ }
             recognitionRef.current = null;
         }
         transcriptRef.current = "";
@@ -152,48 +186,78 @@ export default function RudraPresence({
     const handleClose = useCallback(() => {
         cleanupAudio();
         cleanupRecognition();
-        setState(STATES.IDLE);
+        transitionState(STATES.IDLE);
         onClose();
-    }, [onClose, cleanupAudio, cleanupRecognition]);
-
-    const stateRef = useRef(state);
-    const recognitionActiveRef = useRef(false);
-
-    useEffect(() => {
-        stateRef.current = state;
-    }, [state]);
+    }, [onClose, cleanupAudio, cleanupRecognition, transitionState]);
 
     /* ── Speech Recognition (STT) ──────────────────── */
     const startListening = useCallback(() => {
-        if (stateRef.current === STATES.LISTENING || stateRef.current === STATES.THINKING) return;
-        if (recognitionActiveRef.current || recognitionRef.current) return;
+        console.log("[PRESENCE STT] startListening attempt", {
+            stateRef: stateRef.current,
+            recognitionActive: recognitionActiveRef.current,
+        });
+        // Guard: don't start if already listening, thinking, or speaking
+        if (stateRef.current === STATES.LISTENING || stateRef.current === STATES.THINKING || stateRef.current === STATES.SPEAKING) {
+            console.log("[PRESENCE STT] startListening blocked — state:", stateRef.current);
+            return;
+        }
+        // Guard: don't start if a recognition session is already active
+        if (recognitionActiveRef.current) {
+            console.log("[PRESENCE STT] startListening blocked — recognitionActiveRef is true");
+            return;
+        }
+        // Guard: clean up any stale reference without aborting (it already ended)
+        if (recognitionRef.current) {
+            recognitionRef.current.onstart = null;
+            recognitionRef.current.onresult = null;
+            recognitionRef.current.onerror = null;
+            recognitionRef.current.onend = null;
+            recognitionRef.current = null;
+        }
 
-        const SpeechRecognition = typeof window !== "undefined"
+        const SpeechRecognitionCtor = typeof window !== "undefined"
             ? window.SpeechRecognition || window.webkitSpeechRecognition
             : null;
 
-        if (!SpeechRecognition) {
-            setState(STATES.ERROR);
+        if (!SpeechRecognitionCtor) {
+            console.error("[PRESENCE STT] SpeechRecognition API not available");
+            transitionState(STATES.ERROR);
             setErrorText("Speech recognition is not supported in this browser.");
             return;
         }
 
-        cleanupAudio(); // stop any playing audio
+        console.log("[PRESENCE STT 01] constructor created");
 
-        const recognition = new SpeechRecognition();
+        const recognition = new SpeechRecognitionCtor();
         recognition.continuous = false;
         recognition.interimResults = true;
         recognition.lang = "en-US";
 
+        console.log("[PRESENCE STT 02] configuration", {
+            continuous: recognition.continuous,
+            interimResults: recognition.interimResults,
+            lang: recognition.lang,
+        });
+
         recognition.onstart = () => {
+            console.log("[PRESENCE STT 04] onstart fired");
+            console.log("[PRESENCE 04] Listening started");
             recognitionActiveRef.current = true;
         };
 
         recognition.onresult = (event) => {
+            console.log("[PRESENCE STT 05] onresult fired");
             let interimTranscript = "";
             let finalTranscript = "";
             for (let i = event.resultIndex; i < event.results.length; i++) {
                 const t = event.results[i][0].transcript;
+                const confidence = event.results[i][0].confidence;
+                console.log("[PRESENCE STT 06] result details", {
+                    index: i,
+                    isFinal: event.results[i].isFinal,
+                    transcript: t,
+                    confidence,
+                });
                 if (event.results[i].isFinal) {
                     finalTranscript += t;
                 } else {
@@ -201,86 +265,145 @@ export default function RudraPresence({
                 }
             }
             if (finalTranscript) {
+                console.log(`[PRESENCE STT 07] final transcript: "${finalTranscript}"`);
+                console.log(`[PRESENCE 05] Speech recognition result\nisFinal: true\ntranscript: "${finalTranscript}"`);
+                console.log(`[PRESENCE 06] Final transcript\n"${finalTranscript}"`);
                 setTranscript(finalTranscript);
                 transcriptRef.current = finalTranscript;
                 setStatusText(finalTranscript);
+                // Reset restart counter on successful result
+                restartCountRef.current = 0;
             } else if (interimTranscript) {
+                console.log(`[PRESENCE 05] Speech recognition result\nisFinal: false\ntranscript: "${interimTranscript}"`);
                 transcriptRef.current = interimTranscript;
                 setStatusText(interimTranscript + "...");
             }
         };
 
         recognition.onerror = (event) => {
-            console.error("Speech Recognition Error:", event.error, event.message);
+            console.error("[PRESENCE STT 08] onerror fired", {
+                error: event.error,
+                message: event.message,
+            });
+
+            // "no-speech" is recoverable — don't set hasErrorRef so onend can handle gracefully
+            if (event.error === "no-speech") {
+                // Don't flag as hard error — just let onend handle the empty transcript
+                console.log("[PRESENCE STT] no-speech — will allow restart in onend");
+                return;
+            }
+
             hasErrorRef.current = true;
-            
+
             if (event.error === "not-allowed" || event.error === "permission-denied") {
-                setState(STATES.ERROR);
-                setErrorText("Microphone permission was denied.");
-            } else if (event.error === "no-speech") {
-                setState(STATES.IDLE);
-                setStatusText("No speech detected. Please try again.");
+                transitionState(STATES.ERROR);
+                setErrorText("Microphone permission was denied. Please allow microphone access in your browser settings.");
             } else if (event.error === "audio-capture") {
-                setState(STATES.ERROR);
-                setErrorText("Microphone could not be accessed.");
+                transitionState(STATES.ERROR);
+                setErrorText("Microphone could not be accessed. Check that no other app is using it.");
             } else if (event.error === "network") {
-                setState(STATES.ERROR);
+                transitionState(STATES.ERROR);
                 setErrorText("Speech recognition service is unavailable (check browser support or network).");
             } else if (event.error === "service-not-allowed") {
-                setState(STATES.ERROR);
+                transitionState(STATES.ERROR);
                 setErrorText("Speech recognition service not allowed.");
             } else if (event.error === "language-not-supported") {
-                setState(STATES.ERROR);
+                transitionState(STATES.ERROR);
                 setErrorText("Language not supported.");
             } else if (event.error !== "aborted") {
-                setState(STATES.ERROR);
+                transitionState(STATES.ERROR);
                 setErrorText("Could not recognize speech. Please try again.");
             }
         };
 
         recognition.onend = () => {
+            console.log("[PRESENCE STT 09] onend fired", {
+                transcript: transcriptRef.current,
+                hasError: hasErrorRef.current,
+                state: stateRef.current,
+            });
+            console.log("[PRESENCE 07] Recognition ended");
             recognitionActiveRef.current = false;
             if (!isMountedRef.current) return;
+
+            // Detach handlers to prevent ghost callbacks
+            recognition.onstart = null;
+            recognition.onresult = null;
+            recognition.onerror = null;
+            recognition.onend = null;
             recognitionRef.current = null;
 
             const textToProcess = (transcriptRef.current || "").trim();
             setTranscript("");
             transcriptRef.current = "";
             
-            if (stateRef.current === STATES.LISTENING) {
-                if (textToProcess) {
-                    setState(STATES.THINKING);
-                    setStatusText("Processing your request...");
-                    setInputText("");
-                    sendPresenceMessageRef.current(textToProcess);
-                } else if (!hasErrorRef.current) {
-                    setState(STATES.IDLE);
-                    setStatusText("How can I help you?");
+            if (textToProcess && !hasErrorRef.current) {
+                // SUCCESS: Got a transcript — send it
+                console.log("[PRESENCE 08] Sending presence message\n\"" + textToProcess + "\"");
+                restartCountRef.current = 0;
+                transitionState(STATES.THINKING);
+                setStatusText("Processing your request...");
+                setInputText("");
+                sendPresenceMessageRef.current(textToProcess);
+            } else if (!hasErrorRef.current) {
+                // No transcript, no hard error — possibly no-speech or immediate end.
+                // Allow limited automatic restart so the mic stays open for the user.
+                restartCountRef.current += 1;
+                console.log("[PRESENCE STT 10] restart requested", {
+                    attempt: restartCountRef.current,
+                    max: MAX_RESTART_ATTEMPTS,
+                });
+
+                if (restartCountRef.current < MAX_RESTART_ATTEMPTS && stateRef.current === STATES.LISTENING) {
+                    // Keep state as LISTENING so the guard allows restart.
+                    // Transition to IDLE so startListening's guard accepts.
+                    transitionState(STATES.IDLE);
+                    // Small delay before restarting to avoid tight loop
+                    setTimeout(() => {
+                        if (isMountedRef.current && stateRef.current === STATES.IDLE) {
+                            startListeningInternal();
+                        }
+                    }, 400);
+                } else {
+                    transitionState(STATES.IDLE);
+                    setStatusText("Tap the microphone to speak.");
                 }
             }
+            // If hasErrorRef.current is true, onerror already set the state — don't override.
         };
 
         recognitionRef.current = recognition;
 
         try {
+            // Reset error flag BEFORE start() so any synchronous errors set it correctly
+            hasErrorRef.current = false;
+            console.log("[PRESENCE STT 03] start() called");
             recognition.start();
-            setState(STATES.LISTENING);
+            transitionState(STATES.LISTENING);
             setStatusText("Listening...");
             setErrorText("");
             setTranscript("");
             transcriptRef.current = "";
-            hasErrorRef.current = false;
         } catch (e) {
+            console.error("[PRESENCE ERROR] recognition.start failed", e.name, e.message);
             recognitionActiveRef.current = false;
             recognitionRef.current = null;
             if (e.name === "InvalidStateError") {
-                console.warn("Speech recognition already started.");
+                console.warn("Speech recognition already started — ignoring.");
             } else {
-                setState(STATES.ERROR);
+                transitionState(STATES.ERROR);
                 setErrorText("Failed to start voice input.");
             }
         }
-    }, [cleanupAudio]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [transitionState]);
+
+    /**
+     * Internal restart helper — creates a fresh recognition instance.
+     * Used by onend for automatic restart after no-speech.
+     * Separated to avoid useCallback dependency complexity.
+     */
+    const startListeningInternal = startListening;
 
     const stopListening = useCallback(() => {
         if (recognitionRef.current) {
@@ -293,11 +416,11 @@ export default function RudraPresence({
         const trimmed = (text || inputText).trim();
         if (!trimmed) return;
 
-        setState(STATES.THINKING);
+        transitionState(STATES.THINKING);
         setStatusText("Processing your request...");
         setInputText("");
         sendPresenceMessage(trimmed);
-    }, [inputText, sendPresenceMessage]);
+    }, [inputText, sendPresenceMessage, transitionState]);
 
     /* ── TTS Playback (reuses existing /api/voice) ── */
     const speakResponse = useCallback(async (text) => {
@@ -306,10 +429,13 @@ export default function RudraPresence({
         const ttsText = text.length > 1800 ? text.slice(0, 1800) + "..." : text;
 
         try {
+            // Stop any existing audio before starting new TTS
             cleanupAudio();
-            setState(STATES.SPEAKING);
+
+            transitionState(STATES.SPEAKING);
             setStatusText(text.length > 120 ? text.slice(0, 117) + "..." : text);
 
+            console.log("[PRESENCE 15] TTS request starting");
             const res = await fetch("/api/voice", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -317,9 +443,10 @@ export default function RudraPresence({
             });
 
             if (!res.ok) {
-                if (isMountedRef.current) setState(STATES.IDLE);
+                if (isMountedRef.current) transitionState(STATES.IDLE);
                 return;
             }
+            console.log("[PRESENCE 16] TTS response received");
 
             const audioBuffer = await res.arrayBuffer();
             const blob = new Blob([audioBuffer], { type: "audio/mpeg" });
@@ -338,16 +465,37 @@ export default function RudraPresence({
             audio.src = url;
 
             audio.onended = () => {
-                if (isMountedRef.current) {
-                    startListening();
-                }
+                // Detach handlers immediately to prevent phantom events
+                audio.onended = null;
+                audio.onerror = null;
+                console.log("[PRESENCE 18] Audio ended (Greeting or response)");
+
+                // Revoke the object URL for this specific playback
                 URL.revokeObjectURL(url);
                 if (objectUrlRef.current === url) objectUrlRef.current = null;
+
+                if (isMountedRef.current) {
+                    console.log("[PRESENCE 19] Returning to listening");
+                    // CRITICAL STATE TRANSITION:
+                    // Transition to IDLE synchronously BEFORE scheduling startListening.
+                    // This ensures stateRef.current is IDLE when startListening runs,
+                    // so the state guard (which blocks SPEAKING) allows the call.
+                    transitionState(STATES.IDLE);
+                    restartCountRef.current = 0;
+                    // Delay recognition start to let browser release audio hardware.
+                    setTimeout(() => {
+                        if (isMountedRef.current && stateRef.current === STATES.IDLE) {
+                            startListening();
+                        }
+                    }, 350);
+                }
             };
 
             audio.onerror = () => {
+                audio.onended = null;
+                audio.onerror = null;
                 if (isMountedRef.current) {
-                    setState(STATES.IDLE);
+                    transitionState(STATES.IDLE);
                     setStatusText("How can I help you?");
                 }
                 URL.revokeObjectURL(url);
@@ -359,18 +507,19 @@ export default function RudraPresence({
                 mod.presenceAudioAnalyzer.init(audio);
             });
 
+            console.log("[PRESENCE 17] Speaking started");
             audio.play();
         } catch {
-            if (isMountedRef.current) setState(STATES.IDLE);
+            if (isMountedRef.current) transitionState(STATES.IDLE);
         }
-    }, [cleanupAudio, startListening]);
+    }, [cleanupAudio, startListening, transitionState]);
 
     /* ── Retry from error ──────────────────────────── */
     const handleRetry = useCallback(() => {
-        setState(STATES.IDLE);
+        transitionState(STATES.IDLE);
         setErrorText("");
         setStatusText("How can I help you?");
-    }, []);
+    }, [transitionState]);
 
     if (!isOpen) return null;
 
@@ -411,37 +560,7 @@ export default function RudraPresence({
                 <div className="mt-auto mb-16 sm:mb-24 flex flex-col items-center gap-6 sm:gap-8 select-none w-full pointer-events-auto">
                     
                     {/* ── STATUS TEXT ────────────────────────── */}
-                    <div className="text-center max-w-md px-6">
-                        {isError ? (
-                            <div className="flex flex-col items-center gap-3 animate-fade-in">
-                                <p className="text-red-400 text-sm font-medium">{errorText}</p>
-                                <button
-                                    onClick={handleRetry}
-                                    className="text-xs font-semibold text-[var(--accent-color)] hover:underline cursor-pointer bg-transparent border-none outline-none"
-                                >
-                                    Try Again
-                                </button>
-                            </div>
-                        ) : (
-                            <p className={`text-sm sm:text-base font-medium leading-relaxed transition-all duration-500 ${
-                                isListening ? "text-[var(--accent-color)]" :
-                                isThinking ? "text-[var(--text-muted)] animate-pulse" :
-                                isSpeaking ? "text-[var(--text-secondary)]" :
-                                "text-[var(--text-muted)]"
-                            }`}>
-                                {statusText}
-                            </p>
-                        )}
-
-                        {/* State indicator label */}
-                        <p className="text-[10px] uppercase tracking-[0.2em] font-bold mt-3 transition-colors duration-300" style={{ color: "var(--text-muted)", opacity: 0.5 }}>
-                            {isListening && "● Listening"}
-                            {isThinking && "◌ Processing"}
-                            {isSpeaking && "◉ Speaking"}
-                            {isIdle && "○ Ready"}
-                            {isError && "✕ Error"}
-                        </p>
-                    </div>
+                    {/* Text overlays removed as per Task 6A.7 requirement for Pure Presence */}
 
                     {/* ── INTERACTION CONTROLS ───────────────── */}
                     <div className="flex items-center gap-3 sm:gap-4 mt-2">

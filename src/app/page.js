@@ -181,8 +181,20 @@ export default function Home() {
   /* ── Core Send Logic (shared by normal chat + presence) ── */
 
   const sendMessageCore = useCallback(async (textToSend, { isPresence = false } = {}) => {
-    if (!textToSend || !isAuthenticated || isAiResponding) return;
-
+    console.log("[PRESENCE 09] sendMessageCore entered", { textToSend, isAuthenticated, isAiResponding });
+    if (!textToSend) {
+        console.warn("[PRESENCE GUARD] rejected because text empty");
+        return;
+    }
+    if (!isAuthenticated) {
+        console.warn("[PRESENCE GUARD] rejected because unauthenticated");
+        return;
+    }
+    if (isAiResponding) {
+        console.warn("[PRESENCE GUARD] rejected because isAiResponding");
+        return;
+    }
+    console.log("[PRESENCE 10] sendMessageCore guard passed");
     setError(null);
 
     if (chatAbortControllerRef.current) {
@@ -209,6 +221,7 @@ export default function Home() {
         const data = await res.json();
 
         if (activeConversationRef.current !== null) {
+          console.warn("[PRESENCE GUARD] rejected because activeConversationRef.current is not null anymore");
           return;
         }
 
@@ -234,6 +247,8 @@ export default function Home() {
         setMessage("");
       }
 
+      console.log(`[PRESENCE 11] Conversation ID: ${conversationId}`);
+      console.log("[PRESENCE 12] POST /api/chat starting");
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: {
@@ -241,7 +256,8 @@ export default function Home() {
         },
         body: JSON.stringify({
           message: textToSend,
-          conversationId
+          conversationId,
+          isPresence,
         }),
         signal: controller.signal
       });
@@ -250,12 +266,17 @@ export default function Home() {
         const errorData = await res.json();
         throw new Error(errorData.message || "Failed to get response from assistant");
       }
+      
+      console.log("[PRESENCE 13] POST /api/chat response");
 
       const data = await res.json();
 
       if (activeConversationRef.current !== conversationId) {
+        console.warn("[PRESENCE GUARD] rejected because activeConversationRef.current !== conversationId (sidebar switch during response)");
         return;
       }
+      
+      console.log("[PRESENCE 14] Assistant response received");
 
       // Add assistant response to UI
       setMessages(prev => [
@@ -296,7 +317,7 @@ export default function Home() {
         setMessages(prev => prev.filter(m => m.id !== userMessage.id));
       }
     } finally {
-      if (activeConversationRef.current === conversationId) {
+      if (chatAbortControllerRef.current === controller) {
         setIsAiResponding(false);
       }
     }

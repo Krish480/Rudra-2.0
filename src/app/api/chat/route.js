@@ -101,6 +101,7 @@ export async function POST(req) {
 
         const message = validateString(data.message, { minLength: 1, maxLength: 4000 });
         const conversationId = validatePositiveInt(data.conversationId);
+        const isPresence = data.isPresence === true;
 
         if (!message || !conversationId) {
             return NextResponse.json({ message: "Valid message (max 4000 characters) and Conversation ID are required" }, { status: 400 });
@@ -163,7 +164,7 @@ export async function POST(req) {
                 generatedTitle = response.data.choices[0].message.content.trim();
                 generatedTitle = generatedTitle.replace(/^["']|["']$/g, "").replace(/`/g, "").trim();
                 if (generatedTitle.length > 50) generatedTitle = generatedTitle.substring(0, 47) + "...";
-                
+
                 // Update title in DB (enforcing user_id scoping for defense-in-depth)
                 await pool.query(
                     "UPDATE conversations SET title = ? WHERE id = ? AND user_id = ?",
@@ -218,7 +219,23 @@ export async function POST(req) {
             content: row.content
         }));
 
-        const systemPrompt = `You are Rudra 2.0, a premium, highly helpful and intelligent virtual assistant. Speak clearly, politely, and professionally. Support standard markdown formatting in your answers.
+        // Select the appropriate system prompt based on interaction mode.
+        // Presence (voice) mode requires short, natural spoken responses.
+        // Normal chat mode allows detailed, markdown-formatted answers.
+        const systemPrompt = isPresence
+            ? `You are Rudra, a friendly and intelligent voice assistant having a real-time spoken conversation.
+${memoriesContext}
+
+CRITICAL VOICE RESPONSE RULES:
+- Respond in 1 to 3 short sentences maximum.
+- Speak naturally, as if talking to a friend — warm, clear, and concise.
+- NEVER use markdown formatting: no headings, no bullet points, no bold, no code blocks, no lists.
+- NEVER include code snippets or examples unless the user explicitly asks you to write code.
+- If the topic is complex, give a brief summary and offer to explain more.
+- Use plain conversational English. Avoid technical jargon unless the user used it first.
+- Do not start with "Sure!" or "Great question!" — just answer directly.
+- Remember user preferences and context naturally without mentioning your memory system.`
+            : `You are Rudra 2.0, a premium, highly helpful and intelligent virtual assistant. Speak clearly, politely, and professionally. Support standard markdown formatting in your answers.
 ${memoriesContext}
 Ensure you remember these user preferences, goals, and interests, referencing them naturally if appropriate. Do not explicitly say 'According to my database' or 'As you told me before' unless it fits the context naturally.`;
 
