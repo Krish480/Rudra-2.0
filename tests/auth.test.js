@@ -1,12 +1,17 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import jwt from "jsonwebtoken";
-import config from "@backend/config/env";
+import config, { isGoogleAuthConfigured } from "@backend/config/env";
 import {
   authenticateRequest,
   requireAuthenticatedUser,
   verifyToken,
 } from "@backend/middleware/auth";
+import {
+  buildGoogleAuthUrl,
+  generateOAuthState,
+  verifyOAuthState,
+} from "@backend/services/googleOAuthService";
 
 function makeReq({ method = "GET", cookieToken = null, headers = {} } = {}) {
   const headerMap = new Map(
@@ -103,5 +108,19 @@ describe("auth middleware", () => {
     );
     assert.equal(ok.userId, 5);
     assert.equal(ok.decoded.username, "alice");
+  });
+
+  it("validates Google OAuth state tokens and configuration helper", () => {
+    const state = generateOAuthState();
+    assert.equal(state.length, 64);
+    assert.equal(verifyOAuthState(state, state), true);
+    assert.equal(verifyOAuthState(state, "different"), false);
+    assert.equal(verifyOAuthState("", ""), false);
+
+    assert.equal(typeof isGoogleAuthConfigured(), "boolean");
+    const url = new URL(buildGoogleAuthUrl({ state }));
+    assert.equal(url.origin, "https://accounts.google.com");
+    assert.equal(url.searchParams.get("state"), state);
+    assert.equal(url.searchParams.get("scope"), "openid email profile");
   });
 });

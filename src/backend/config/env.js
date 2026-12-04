@@ -19,12 +19,19 @@ const REQUIRED_ENV_VARS = [
 
 const DEFAULT_JWT_PLACEHOLDERS = [
   "your_jwt_secret_here",
+  "replace_with_128_char_random_hex_secret",
   "secret",
   "jwt_secret",
   "change_me",
   "123456",
   "password",
 ];
+
+const GOOGLE_PLACEHOLDERS = new Set([
+  "",
+  "your_google_client_id_here",
+  "your_google_client_secret_here",
+]);
 
 function validateConfig() {
   const missing = [];
@@ -49,7 +56,11 @@ function validateConfig() {
     );
   }
 
+  const rawAppUrl = (process.env.APP_URL || "http://localhost:3000").trim();
+  const appUrl = rawAppUrl.replace(/\/+$/, "") || "http://localhost:3000";
+
   return {
+    appUrl,
     db: {
       host: process.env.DB_HOST.trim(),
       user: process.env.DB_USER.trim(),
@@ -58,6 +69,10 @@ function validateConfig() {
     },
     jwt: {
       secret: jwtSecret,
+    },
+    google: {
+      clientId: (process.env.GOOGLE_CLIENT_ID || "").trim(),
+      clientSecret: (process.env.GOOGLE_CLIENT_SECRET || "").trim(),
     },
     openRouter: {
       apiKey: process.env.OPENROUTER_API_KEY.trim(),
@@ -69,5 +84,17 @@ function validateConfig() {
 }
 
 const config = validateConfig();
+
+/**
+ * Returns true when optional Google OAuth 2.0 credentials are configured.
+ * Allows local email/password auth to operate independently when unset.
+ */
+export function isGoogleAuthConfigured() {
+  const { clientId, clientSecret } = config.google;
+  return (
+    !GOOGLE_PLACEHOLDERS.has(clientId) &&
+    !GOOGLE_PLACEHOLDERS.has(clientSecret)
+  );
+}
 
 export default config;

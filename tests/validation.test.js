@@ -2,9 +2,11 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   parseJsonBody,
+  validateEmail,
   validatePositiveInt,
   validateSameOrigin,
   validateString,
+  validateUsername,
 } from "@backend/middleware/validation";
 
 function makeReq({ method = "POST", headers = {}, body = "{}" } = {}) {
@@ -136,6 +138,20 @@ describe("validation middleware", () => {
       assert.equal(validateString("   ", { minLength: 1 }), null);
       assert.equal(validateString("abcdef", { minLength: 1, maxLength: 5 }), null);
       assert.equal(validateString(12345, { minLength: 1 }), null);
+    });
+
+    it("validates usernames (3-30 alphanumeric/underscore)", () => {
+      assert.equal(validateUsername("  Rudra_2  "), "Rudra_2");
+      assert.equal(validateUsername("ab"), null);
+      assert.equal(validateUsername("bad user!"), null);
+      assert.equal(validateUsername("a".repeat(31)), null);
+    });
+
+    it("validates and normalizes email addresses", () => {
+      assert.equal(validateEmail("  User.Name@Gmail.COM "), "user.name@gmail.com");
+      assert.equal(validateEmail("not-an-email"), null);
+      assert.equal(validateEmail("a..b@gmail.com"), null);
+      assert.equal(validateEmail("a@b.c"), null);
     });
   });
 });

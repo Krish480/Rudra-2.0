@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { parseJsonBody, validateString, validateSameOrigin } from "@backend/middleware/validation";
+import {
+  parseJsonBody,
+  validateEmail,
+  validateSameOrigin,
+  validateUsername,
+} from "@backend/middleware/validation";
 import { createRateLimiter, rateLimitResponse } from "@backend/middleware/rate-limit";
 import { logger } from "@backend/utils/logger";
 import { registerUser } from "@backend/services/authService";
@@ -23,16 +28,27 @@ export async function POST(req) {
     const { data, errorResponse } = await parseJsonBody(req);
     if (errorResponse) return errorResponse;
 
-    const username = validateString(data.username, { minLength: 3, maxLength: 255 });
+    const username = validateUsername(data.username);
+    const email = validateEmail(data.email);
     const password = typeof data.password === "string" ? data.password : null;
 
-    if (!username || !password) {
-      return NextResponse.json({ message: "All fields are required" }, { status: 400 });
+    if (!username) {
+      return NextResponse.json(
+        { field: "username", message: "Username must be 3–30 characters (letters, numbers, or underscores)." },
+        { status: 400 }
+      );
     }
 
-    if (password.length < 6 || password.length > 1024) {
+    if (!email) {
       return NextResponse.json(
-        { message: "Password must be between 6 and 1024 characters long" },
+        { field: "email", message: "Please enter a valid email address." },
+        { status: 400 }
+      );
+    }
+
+    if (!password || password.length < 8 || password.length > 1024) {
+      return NextResponse.json(
+        { field: "password", message: "Password must be between 8 and 1024 characters long." },
         { status: 400 }
       );
     }
@@ -42,10 +58,13 @@ export async function POST(req) {
       return rateLimitResponse(limit.retryAfterMs);
     }
 
-    const result = await registerUser({ username, password });
+    const result = await registerUser({ username, email, password });
     if (!result.ok) {
-      logger.warn("Registration failed: username exists", { requestId, route: "/api/auth/register" });
-      return NextResponse.json({ message: result.message }, { status: result.status });
+      logger.warn("Registration failed: conflict", { requestId, route: "/api/auth/register", field: result.field });
+      return NextResponse.json(
+        { message: result.message, field: result.field },
+        { status: result.status }
+      );
     }
 
     logger.info("Registration successful", { requestId, route: "/api/auth/register", userId: result.userId });

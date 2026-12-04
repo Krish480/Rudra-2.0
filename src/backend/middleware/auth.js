@@ -98,3 +98,19 @@ export function requireAuthenticatedUser(req, { sameOrigin = false } = {}) {
 
   return { userId, decoded: auth.decoded };
 }
+
+/**
+ * Sets the `rudra_token` HttpOnly authentication cookie on a NextResponse.
+ *
+ * @param {import('next/server').NextResponse} response
+ * @param {string} token
+ */
+export function setAuthCookie(response, token) {
+  response.cookies.set("rudra_token", token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 7 * 24 * 60 * 60, // 7 days
+  });
+}

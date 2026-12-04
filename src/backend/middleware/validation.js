@@ -89,6 +89,36 @@ export function validateString(value, { minLength = 1, maxLength = Infinity } = 
   return trimmed;
 }
 
+const USERNAME_REGEX = /^[a-zA-Z0-9_]{3,30}$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/**
+ * Validates a username (3–30 alphanumeric or underscore characters).
+ *
+ * @param {any} value
+ * @returns {string | null}
+ */
+export function validateUsername(value) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!USERNAME_REGEX.test(trimmed)) return null;
+  return trimmed;
+}
+
+/**
+ * Validates and normalizes an email address (lowercase, max 255 chars).
+ *
+ * @param {any} value
+ * @returns {string | null}
+ */
+export function validateEmail(value) {
+  if (typeof value !== "string") return null;
+  const normalized = value.trim().toLowerCase();
+  if (normalized.length < 5 || normalized.length > 255) return null;
+  if (normalized.includes("..") || !EMAIL_REGEX.test(normalized)) return null;
+  return normalized;
+}
+
 /**
  * Validates that state-changing requests originate from the same origin.
  * Checks Origin and Referer headers against Host / X-Forwarded-Host header.

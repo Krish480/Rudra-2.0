@@ -1,16 +1,28 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState, useEffect, useCallback } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import AiVoiceSettings from "@frontend/components/settings/AiVoiceSettings";
+import GoogleAuthButton from "@frontend/components/auth/GoogleAuthButton";
 
-export default function ProfileView() {
+const PROFILE_QUERY_MESSAGES = {
+  google_already_linked: "That Google account is already linked to another Rudra account.",
+  google_link_failed: "Could not link your Google account. Please try again.",
+};
+
+function ProfileContent() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  // Connected accounts state
+  const [accountMessage, setAccountMessage] = useState("");
+  const [accountError, setAccountError] = useState("");
+  const [isUnlinking, setIsUnlinking] = useState(false);
 
   // Memory management state
   const [memories, setMemories] = useState([]);
@@ -23,6 +35,17 @@ export default function ProfileView() {
   const [isClearingAll, setIsClearingAll] = useState(false);
 
   const router = useRouter();
+  const searchParams = useSearchParams();
+
+  useEffect(() => {
+    if (searchParams.get("linked") === "google") {
+      setAccountMessage("Google account linked successfully!");
+    }
+    const errParam = searchParams.get("error");
+    if (errParam && PROFILE_QUERY_MESSAGES[errParam]) {
+      setAccountError(PROFILE_QUERY_MESSAGES[errParam]);
+    }
+  }, [searchParams]);
 
   const fetchMemories = useCallback(async () => {
     try {
@@ -44,30 +67,31 @@ export default function ProfileView() {
     }
   }, []);
 
-  useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        const res = await fetch("/api/auth/me");
+  const fetchProfile = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/me");
 
-        if (res.ok) {
-          const data = await res.json();
-          setUser(data);
-          fetchMemories();
-        } else if (res.status === 401) {
-          router.push("/login");
-        } else {
-          setError("Failed to load user profile metrics.");
-        }
-      } catch (err) {
-        console.error("Profile load error:", err);
-        setError("Server connection failure. Please reload.");
-      } finally {
-        setLoading(false);
+      if (res.ok) {
+        const data = await res.json();
+        setUser(data);
+        setAvatarFailed(false);
+        fetchMemories();
+      } else if (res.status === 401) {
+        router.push("/login");
+      } else {
+        setError("Failed to load user profile metrics.");
       }
-    };
-
-    fetchProfile();
+    } catch (err) {
+      console.error("Profile load error:", err);
+      setError("Server connection failure. Please reload.");
+    } finally {
+      setLoading(false);
+    }
   }, [router, fetchMemories]);
+
+  useEffect(() => {
+    fetchProfile();
+  }, [fetchProfile]);
 
   const handleLogout = async () => {
     if (isLoggingOut) return;
@@ -81,6 +105,27 @@ export default function ProfileView() {
     }
     window.dispatchEvent(new Event("auth-change"));
     router.push("/login");
+  };
+
+  const handleUnlinkGoogle = async () => {
+    if (isUnlinking) return;
+    setAccountError("");
+    setAccountMessage("");
+    try {
+      setIsUnlinking(true);
+      const res = await fetch("/api/auth/google/unlink", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setAccountError(data.message || "Could not unlink Google account.");
+        return;
+      }
+      setAccountMessage(data.message || "Google account unlinked.");
+      await fetchProfile();
+    } catch {
+      setAccountError("Server error while unlinking Google account.");
+    } finally {
+      setIsUnlinking(false);
+    }
   };
 
   const startEditMemory = (memory) => {
@@ -119,9 +164,7 @@ export default function ProfileView() {
         throw new Error(data.message || "Failed to update memory.");
       }
 
-      setMemories((prev) =>
-        prev.map((m) => (m.id === id ? data.memory : m))
-      );
+      setMemories((prev) => prev.map((m) => (m.id === id ? data.memory : m)));
       setEditingId(null);
       setEditingContent("");
     } catch (err) {
@@ -135,9 +178,7 @@ export default function ProfileView() {
     try {
       setMemoriesError("");
       setBusyMemoryId(id);
-      const res = await fetch(`/api/memories?id=${id}`, {
-        method: "DELETE",
-      });
+      const res = await fetch(`/api/memories?id=${id}`, { method: "DELETE" });
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -145,9 +186,7 @@ export default function ProfileView() {
       }
 
       setMemories((prev) => prev.filter((m) => m.id !== id));
-      if (editingId === id) {
-        cancelEditMemory();
-      }
+      if (editingId === id) cancelEditMemory();
     } catch (err) {
       setMemoriesError(err.message || "Failed to delete memory.");
     } finally {
@@ -159,9 +198,7 @@ export default function ProfileView() {
     try {
       setMemoriesError("");
       setIsClearingAll(true);
-      const res = await fetch("/api/memories?all=true", {
-        method: "DELETE",
-      });
+      const res = await fetch("/api/memories?all=true", { method: "DELETE" });
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -180,7 +217,7 @@ export default function ProfileView() {
 
   if (loading) {
     return (
-      <div className="h-screen w-screen relative flex items-center justify-center futuristic-bg bg-[var(--bg-main)]">
+      <div className="h-[100dvh] w-screen relative flex items-center justify-center futuristic-bg bg-[var(--bg-main)]">
         <div className="flex flex-col items-center gap-4 select-none">
           <svg className="animate-spin h-10 w-10 text-[var(--accent-color)]" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -196,7 +233,7 @@ export default function ProfileView() {
 
   if (error || !user) {
     return (
-      <div className="h-screen w-screen relative flex flex-col items-center justify-center futuristic-bg bg-[var(--bg-main)] text-center p-6">
+      <div className="h-[100dvh] w-screen relative flex flex-col items-center justify-center futuristic-bg bg-[var(--bg-main)] text-center p-6">
         <div className="glass-card max-w-md w-full p-8 rounded-3xl border border-red-500/20 bg-red-500/5">
           <div className="text-4xl mb-4">⚠️</div>
           <h3 className="text-xl font-bold text-red-400 mb-2">Profile Error</h3>
@@ -218,18 +255,23 @@ export default function ProfileView() {
   });
 
   const initialLetter = user.username.charAt(0).toUpperCase();
+  const providerLabel =
+    user.authProvider === "both"
+      ? "Email + Google"
+      : user.authProvider === "google"
+      ? "Google Account"
+      : "Email & Password";
 
   return (
-    <div className="h-screen w-screen relative overflow-hidden futuristic-bg bg-[var(--bg-main)] p-6 sm:p-12 flex items-center justify-center">
-
+    <div className="h-[100dvh] w-screen relative overflow-hidden futuristic-bg bg-[var(--bg-main)] p-4 sm:p-10 flex items-center justify-center">
       {/* Shifting radial lighting elements */}
       <div className="absolute top-1/4 left-1/4 w-80 h-80 bg-orange-600/10 rounded-full blur-3xl pointer-events-none"></div>
       <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none"></div>
 
-      <div className="glass-card max-w-3xl w-full rounded-3xl p-6 sm:p-8 z-10 border border-[var(--border-color)] bg-[var(--bg-card)]/50 backdrop-blur-xl transition-all duration-300 shadow-2xl overflow-y-auto max-h-[90vh] scrollbar-thin">
+      <div className="glass-card max-w-3xl w-full rounded-3xl p-5 sm:p-8 z-10 border border-[var(--border-color)] bg-[var(--bg-card)]/50 backdrop-blur-xl transition-all duration-300 shadow-2xl overflow-y-auto max-h-[92dvh] scrollbar-thin">
 
         {/* Back to Chat header button */}
-        <div className="flex justify-between items-center mb-8">
+        <div className="flex justify-between items-center mb-6 sm:mb-8">
           <Link
             href="/"
             className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-all cursor-pointer"
@@ -247,17 +289,31 @@ export default function ProfileView() {
         </div>
 
         {/* Main Hero Header */}
-        <div className="flex flex-col sm:flex-row items-center gap-6 pb-6 border-b border-[var(--border-color)] mb-8 select-none">
-          <div className="w-20 h-20 rounded-2xl flex items-center justify-center text-3xl font-black bg-gradient-to-tr from-[var(--accent-color)] to-orange-400 text-white shadow-xl shadow-[var(--accent-glow)]">
-            {initialLetter}
-          </div>
-          <div className="text-center sm:text-left">
-            <h2 className="text-2xl sm:text-3xl font-black bg-gradient-to-r from-[var(--text-primary)] to-[var(--text-secondary)] bg-clip-text text-transparent">
+        <div className="flex flex-col sm:flex-row items-center gap-5 pb-6 border-b border-[var(--border-color)] mb-6 select-none">
+          {user.avatarUrl && !avatarFailed ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={user.avatarUrl}
+              alt={`${user.username} avatar`}
+              referrerPolicy="no-referrer"
+              onError={() => setAvatarFailed(true)}
+              className="w-20 h-20 rounded-2xl object-cover border border-[var(--accent-color)]/40 shadow-xl shadow-[var(--accent-glow)] shrink-0"
+            />
+          ) : (
+            <div className="w-20 h-20 rounded-2xl flex items-center justify-center text-3xl font-black bg-gradient-to-tr from-[var(--accent-color)] to-orange-400 text-white shadow-xl shadow-[var(--accent-glow)] shrink-0">
+              {initialLetter}
+            </div>
+          )}
+          <div className="text-center sm:text-left min-w-0">
+            <h2 className="text-2xl sm:text-3xl font-black bg-gradient-to-r from-[var(--text-primary)] to-[var(--text-secondary)] bg-clip-text text-transparent truncate">
               {user.username}
             </h2>
             <p className="text-xs sm:text-sm text-[var(--accent-color)] font-semibold mt-1">
-              Rudra AI Premium Member
+              {user.email || "No email linked"}
             </p>
+            <span className="inline-block mt-2 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[var(--accent-color)]/15 border border-[var(--accent-color)]/30 text-[var(--accent-color)]">
+              {providerLabel}
+            </span>
           </div>
         </div>
 
@@ -270,9 +326,11 @@ export default function ProfileView() {
             </div>
 
             <div className="space-y-3 text-xs sm:text-sm">
-              <div className="flex justify-between">
-                <span className="text-[var(--text-muted)]">Email</span>
-                <span className="font-semibold text-[var(--text-primary)]">{user.email}</span>
+              <div className="flex justify-between gap-3">
+                <span className="text-[var(--text-muted)] shrink-0">Email</span>
+                <span className="font-semibold text-[var(--text-primary)] truncate">
+                  {user.email || "Not set"}
+                </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[var(--text-muted)]">User ID</span>
@@ -306,6 +364,80 @@ export default function ProfileView() {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Connected Accounts Card */}
+        <div className="glass-card p-5 sm:p-6 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)]/30 mb-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
+                Connected Accounts
+              </h3>
+              <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                {user.googleLinked
+                  ? "Your Google account is linked for one-tap sign-in."
+                  : "Link your Google account to sign in with Gmail alongside your password."}
+              </p>
+            </div>
+            <span
+              className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider self-start sm:self-auto ${
+                user.googleLinked
+                  ? "bg-green-500/15 border border-green-500/30 text-green-400"
+                  : "bg-white/5 border border-[var(--border-color)] text-[var(--text-muted)]"
+              }`}
+            >
+              {user.googleLinked ? "Google Connected" : "Not Connected"}
+            </span>
+          </div>
+
+          {accountMessage && (
+            <div className="p-3 rounded-xl border border-green-500/25 bg-green-500/10 text-green-400 text-xs">
+              ✅ {accountMessage}
+            </div>
+          )}
+
+          {accountError && (
+            <div className="p-3 rounded-xl border border-red-500/25 bg-red-500/10 text-red-400 text-xs flex items-center justify-between gap-2">
+              <span>⚠️ {accountError}</span>
+              <button
+                onClick={() => setAccountError("")}
+                className="font-bold opacity-70 hover:opacity-100 cursor-pointer"
+                aria-label="Dismiss account error"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          {user.googleLinked ? (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+              <div className="text-xs text-[var(--text-secondary)]">
+                Linked email: <span className="font-semibold text-[var(--text-primary)]">{user.email || "Verified Google Account"}</span>
+                {user.authProvider === "google" && (
+                  <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                    Signed up with Google-only access. Set a local password before unlinking.
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={handleUnlinkGoogle}
+                disabled={isUnlinking}
+                className="px-4 py-2.5 rounded-xl border border-red-500/25 bg-red-500/10 text-red-400 text-xs font-semibold hover:bg-red-500/20 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+              >
+                {isUnlinking ? "Unlinking..." : "Unlink Google Account"}
+              </button>
+            </div>
+          ) : (
+            <GoogleAuthButton
+              label="Link Google Account"
+              mode="link"
+              onError={(msg) => {
+                setAccountMessage("");
+                setAccountError(msg);
+              }}
+            />
+          )}
         </div>
 
         {/* AI & Voice Preferences */}
@@ -471,7 +603,7 @@ export default function ProfileView() {
         </div>
 
         {/* Account Actions */}
-        <div className="flex flex-col sm:flex-row gap-4 justify-end border-t border-[var(--border-color)] pt-8">
+        <div className="flex flex-col sm:flex-row gap-4 justify-end border-t border-[var(--border-color)] pt-6">
           <button
             onClick={handleLogout}
             disabled={isLoggingOut}
@@ -489,5 +621,19 @@ export default function ProfileView() {
 
       </div>
     </div>
+  );
+}
+
+export default function ProfileView() {
+  return (
+    <Suspense
+      fallback={
+        <div className="h-[100dvh] w-screen flex items-center justify-center futuristic-bg bg-[var(--bg-main)] text-xs text-[var(--text-muted)] uppercase tracking-widest">
+          Loading Profile...
+        </div>
+      }
+    >
+      <ProfileContent />
+    </Suspense>
   );
 }

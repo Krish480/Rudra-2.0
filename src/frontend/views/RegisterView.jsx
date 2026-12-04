@@ -1,44 +1,81 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import Link from "next/link";
+import AuthShell from "@frontend/components/auth/AuthShell";
+import GoogleAuthButton from "@frontend/components/auth/GoogleAuthButton";
+import PasswordField from "@frontend/components/auth/PasswordField";
+
+function getPasswordStrength(password) {
+  if (!password) return { score: 0, label: "", color: "bg-transparent" };
+
+  let score = 0;
+  if (password.length >= 8) score++;
+  if (password.length >= 12) score++;
+  if (/[A-Z]/.test(password) && /[a-z]/.test(password)) score++;
+  if (/\d/.test(password)) score++;
+  if (/[^a-zA-Z0-9]/.test(password)) score++;
+
+  if (score <= 2) return { score: 1, label: "Weak", color: "bg-red-500" };
+  if (score === 3) return { score: 2, label: "Fair", color: "bg-amber-500" };
+  if (score === 4) return { score: 3, label: "Good", color: "bg-emerald-500" };
+  return { score: 4, label: "Strong", color: "bg-green-400" };
+}
 
 export default function RegisterView() {
   const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [validationError, setValidationError] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [errorField, setErrorField] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const router = useRouter();
 
+  const strength = useMemo(() => getPasswordStrength(password), [password]);
+
+  const clearError = () => {
+    if (errorMessage) setErrorMessage("");
+    if (errorField) setErrorField("");
+  };
+
   const handleRegister = async (e) => {
     e.preventDefault();
-    setValidationError("");
+    setErrorMessage("");
+    setErrorField("");
     setSuccessMessage("");
 
-    // Fields validation
-    if (!username.trim() || !password || !confirmPassword) {
-      setValidationError("All fields are required.");
+    const trimmedUsername = username.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (!trimmedUsername || !normalizedEmail || !password || !confirmPassword) {
+      setErrorMessage("All fields are required.");
       return;
     }
 
-    if (username.trim().length < 3) {
-      setValidationError("Username must be at least 3 characters long.");
+    if (!/^[a-zA-Z0-9_]{3,30}$/.test(trimmedUsername)) {
+      setErrorField("username");
+      setErrorMessage("Username must be 3–30 characters using letters, numbers, or underscores.");
       return;
     }
 
-    if (password.length < 6) {
-      setValidationError("Password must be at least 6 characters long.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizedEmail)) {
+      setErrorField("email");
+      setErrorMessage("Please enter a valid Gmail or email address.");
+      return;
+    }
+
+    if (password.length < 8) {
+      setErrorField("password");
+      setErrorMessage("Password must be at least 8 characters long.");
       return;
     }
 
     if (password !== confirmPassword) {
-      setValidationError("Passwords do not match.");
+      setErrorField("confirm");
+      setErrorMessage("Passwords do not match.");
       return;
     }
 
@@ -46,217 +83,206 @@ export default function RegisterView() {
       setIsLoading(true);
       const res = await fetch("/api/auth/register", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ username: username.trim(), password }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: trimmedUsername,
+          email: normalizedEmail,
+          password,
+        }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (res.ok) {
-        setSuccessMessage("Account created successfully! Logging you in...");
+        setSuccessMessage("Account created! Signing you in...");
 
-        // Auto-login the user immediately for seamless UX
         const loginRes = await fetch("/api/auth/login", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ username: username.trim(), password }),
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ identifier: normalizedEmail, password }),
         });
 
         if (loginRes.ok) {
-          setTimeout(() => {
-            router.push("/");
-          }, 1500);
+          window.dispatchEvent(new Event("auth-change"));
+          setTimeout(() => router.push("/"), 1000);
         } else {
-          setTimeout(() => {
-            router.push("/login?registered=true");
-          }, 1500);
+          setTimeout(() => router.push("/login?registered=true"), 1200);
         }
       } else {
-        setValidationError(data.message || "Registration failed. Try a different username.");
+        if (data.field) setErrorField(data.field);
+        setErrorMessage(data.message || "Registration failed. Please check your details.");
       }
-    } catch (err) {
-      console.error(err);
-      setValidationError("Server connection error. Please try again later.");
+    } catch {
+      setErrorMessage("Server connection error. Please try again later.");
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="futuristic-bg min-h-screen flex items-center justify-center p-6 select-none">
-
-      {/* Decorative Shifting Circles */}
-      <div className="absolute top-1/4 left-1/3 w-64 h-64 bg-orange-600/10 rounded-full blur-3xl pointer-events-none"></div>
-      <div className="absolute bottom-1/4 right-1/3 w-72 h-72 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none"></div>
-
-      <div className="glass-card w-full max-w-md rounded-3xl p-8 z-10 transition-all duration-300">
-
-        {/* Header (Logo & Brand) */}
-        <div className="flex flex-col items-center mb-6">
-          <div className="relative w-16 h-16 mb-3 drop-shadow-[0_0_15px_rgba(249,115,22,0.4)] animate-bounce-slow">
-            <Image
-              src="/Rudra logo.png"
-              fill
-              className="object-contain"
-              alt="Rudra Logo"
-              priority
-            />
-          </div>
-          <h1 className="text-3xl font-extrabold tracking-wider bg-gradient-to-r from-[var(--text-primary)] via-[var(--text-secondary)] to-orange-500 bg-clip-text text-transparent">
-            CREATE ACCOUNT
-          </h1>
-          <p className="text-xs text-[var(--text-muted)] mt-1 tracking-widest uppercase">
-            Join Rudra AI Assistant
-          </p>
+    <AuthShell title="CREATE ACCOUNT" subtitle="Join Rudra AI Assistant">
+      {errorMessage && (
+        <div
+          role="alert"
+          className="mb-4 p-3.5 rounded-xl border border-red-500/25 bg-red-500/10 text-red-400 text-xs font-medium text-center animate-fade-in"
+        >
+          ⚠️ {errorMessage}
         </div>
+      )}
 
-        {/* Validation Errors */}
-        {validationError && (
-          <div className="mb-4 p-4 rounded-xl border border-red-500/20 bg-red-500/10 text-red-400 text-xs font-medium text-center animate-fade-in">
-            ⚠️ {validationError}
-          </div>
-        )}
-
-        {/* Success Message */}
-        {successMessage && (
-          <div className="mb-4 p-4 rounded-xl border border-green-500/20 bg-green-500/10 text-green-400 text-xs font-medium text-center animate-fade-in">
-            ✅ {successMessage}
-          </div>
-        )}
-
-        <form onSubmit={handleRegister} className="space-y-4">
-          {/* Username Input */}
-          <div className="space-y-1.5">
-            <label className="text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-              Username
-            </label>
-            <input
-              type="text"
-              autoComplete="username"
-              autoFocus
-              className="neo-input w-full px-4 py-2.5 rounded-xl text-sm focus:outline-none transition-all duration-300 bg-[var(--bg-input)] text-[var(--text-primary)] border-[var(--border-color)]"
-              placeholder="Pick a unique username"
-              value={username}
-              onChange={(e) => {
-                setUsername(e.target.value);
-                if (validationError) setValidationError("");
-              }}
-              disabled={isLoading}
-            />
-          </div>
-
-          {/* Password Input */}
-          <div className="space-y-1.5">
-            <label className="text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-              Password
-            </label>
-            <div className="relative">
-              <input
-                type={showPassword ? "text" : "password"}
-                autoComplete="new-password"
-                className="neo-input w-full pl-4 pr-12 py-2.5 rounded-xl text-sm focus:outline-none transition-all duration-300 bg-[var(--bg-input)] text-[var(--text-primary)] border-[var(--border-color)]"
-                placeholder="Choose a strong password"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (validationError) setValidationError("");
-                }}
-                disabled={isLoading}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
-                disabled={isLoading}
-              >
-                {showPassword ? (
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
-                  </svg>
-                ) : (
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                  </svg>
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* Confirm Password Input */}
-          <div className="space-y-1.5">
-            <label className="text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-              Confirm Password
-            </label>
-            <div className="relative">
-              <input
-                type={showConfirmPassword ? "text" : "password"}
-                autoComplete="new-password"
-                className="neo-input w-full pl-4 pr-12 py-2.5 rounded-xl text-sm focus:outline-none transition-all duration-300 bg-[var(--bg-input)] text-[var(--text-primary)] border-[var(--border-color)]"
-                placeholder="Retype your password"
-                value={confirmPassword}
-                onChange={(e) => {
-                  setConfirmPassword(e.target.value);
-                  if (validationError) setValidationError("");
-                }}
-                disabled={isLoading}
-              />
-              <button
-                type="button"
-                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
-                disabled={isLoading}
-              >
-                {showConfirmPassword ? (
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
-                  </svg>
-                ) : (
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                  </svg>
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* Submit Button */}
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="neo-btn w-full py-3.5 mt-2 rounded-xl font-bold text-sm tracking-wider text-white flex items-center justify-center gap-2 cursor-pointer select-none"
-          >
-            {isLoading ? (
-              <>
-                <svg className="animate-spin h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                </svg>
-                <span>CREATING ACCOUNT...</span>
-              </>
-            ) : (
-              <span>REGISTER ACCOUNT</span>
-            )}
-          </button>
-        </form>
-
-        {/* Footer Redirect */}
-        <div className="mt-6 text-center text-xs text-[var(--text-muted)]">
-          Already have an account?{" "}
-          <Link
-            href="/login"
-            className="text-[var(--accent-color)] font-semibold hover:underline transition-all duration-300"
-          >
-            Sign in here
-          </Link>
+      {successMessage && (
+        <div className="mb-4 p-3.5 rounded-xl border border-green-500/25 bg-green-500/10 text-green-400 text-xs font-medium text-center animate-fade-in">
+          ✅ {successMessage}
         </div>
+      )}
 
+      <GoogleAuthButton
+        label="Continue with Google"
+        mode="login"
+        disabled={isLoading}
+        onError={(msg) => {
+          setSuccessMessage("");
+          setErrorMessage(msg);
+        }}
+      />
+
+      {/* Divider */}
+      <div className="relative my-5 flex items-center">
+        <div className="flex-grow border-t border-[var(--border-color)]" />
+        <span className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          or continue with email
+        </span>
+        <div className="flex-grow border-t border-[var(--border-color)]" />
       </div>
-    </div>
+
+      <form onSubmit={handleRegister} className="space-y-3.5">
+        <div className="space-y-1.5">
+          <label
+            htmlFor="reg-username"
+            className="block text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase"
+          >
+            Username
+          </label>
+          <input
+            id="reg-username"
+            type="text"
+            autoComplete="username"
+            autoFocus
+            placeholder="alex_dev"
+            value={username}
+            onChange={(e) => {
+              setUsername(e.target.value);
+              clearError();
+            }}
+            disabled={isLoading}
+            className={`neo-input w-full min-h-[46px] px-4 py-2.5 rounded-xl text-base sm:text-sm ${
+              errorField === "username" ? "!border-red-500/60" : ""
+            }`}
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor="reg-email"
+            className="block text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase"
+          >
+            Gmail / Email
+          </label>
+          <input
+            id="reg-email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@gmail.com"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              clearError();
+            }}
+            disabled={isLoading}
+            className={`neo-input w-full min-h-[46px] px-4 py-2.5 rounded-xl text-base sm:text-sm ${
+              errorField === "email" ? "!border-red-500/60" : ""
+            }`}
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <PasswordField
+            id="reg-password"
+            label="Password"
+            placeholder="Minimum 8 characters"
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              clearError();
+            }}
+            autoComplete="new-password"
+            disabled={isLoading}
+            hasError={errorField === "password"}
+          />
+
+          {/* Strength meter */}
+          {password.length > 0 && (
+            <div className="space-y-1 pt-0.5">
+              <div className="grid grid-cols-4 gap-1.5">
+                {[1, 2, 3, 4].map((level) => (
+                  <div
+                    key={level}
+                    className={`h-1 rounded-full transition-colors ${
+                      strength.score >= level ? strength.color : "bg-white/10"
+                    }`}
+                  />
+                ))}
+              </div>
+              <div className="flex justify-between text-[10px] text-[var(--text-muted)]">
+                <span>Password strength: {strength.label}</span>
+                <span>Min 8 chars</span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <PasswordField
+          id="reg-confirm"
+          label="Confirm Password"
+          placeholder="Retype your password"
+          value={confirmPassword}
+          onChange={(e) => {
+            setConfirmPassword(e.target.value);
+            clearError();
+          }}
+          autoComplete="new-password"
+          disabled={isLoading}
+          hasError={errorField === "confirm"}
+        />
+
+        <button
+          type="submit"
+          disabled={isLoading}
+          className="neo-btn w-full min-h-[46px] py-3 mt-2 rounded-xl font-bold text-sm tracking-wider text-white flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          {isLoading ? (
+            <>
+              <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+              </svg>
+              <span>CREATING ACCOUNT...</span>
+            </>
+          ) : (
+            <span>REGISTER ACCOUNT</span>
+          )}
+        </button>
+      </form>
+
+      <div className="mt-5 text-center text-xs text-[var(--text-muted)]">
+        Already have an account?{" "}
+        <Link
+          href="/login"
+          className="text-[var(--accent-color)] font-semibold hover:underline"
+        >
+          Sign in here
+        </Link>
+      </div>
+    </AuthShell>
   );
 }
