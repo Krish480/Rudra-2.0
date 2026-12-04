@@ -178,7 +178,7 @@ export default function Sidebar({
 
             <button
               onClick={() => setSidebarOpen(false)}
-              className="min-w-[36px] min-h-[36px] rounded-xl flex items-center justify-center bg-black/20 border border-[var(--border-color)] text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+              className="md:hidden min-w-[36px] min-h-[36px] rounded-xl flex items-center justify-center bg-black/20 border border-[var(--border-color)] text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
               aria-label="Close Sidebar"
             >
               ✕
@@ -429,20 +429,27 @@ export default function Sidebar({
                   </div>
                 </Link>
 
-                <div className="flex items-center gap-2">
+                <div className="grid grid-cols-3 gap-1.5">
                   <Link
                     href="/profile"
                     onClick={closeOnMobile}
-                    className="flex-1 min-h-[36px] flex items-center justify-center rounded-xl border border-[var(--border-color)] text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                    className="min-h-[36px] flex items-center justify-center rounded-xl border border-[var(--border-color)] text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
                   >
                     Profile
+                  </Link>
+                  <Link
+                    href="/settings"
+                    onClick={closeOnMobile}
+                    className="min-h-[36px] flex items-center justify-center rounded-xl border border-[var(--border-color)] text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                  >
+                    Settings
                   </Link>
                   <button
                     onClick={handleLogout}
                     disabled={isLoggingOut}
-                    className="flex-1 min-h-[36px] rounded-xl border border-red-500/20 bg-red-500/10 text-[11px] font-semibold text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer disabled:opacity-50"
+                    className="min-h-[36px] rounded-xl border border-red-500/20 bg-red-500/10 text-[11px] font-semibold text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer disabled:opacity-50"
                   >
-                    {isLoggingOut ? "Signing out..." : "Logout"}
+                    {isLoggingOut ? "..." : "Logout"}
                   </button>
                 </div>
               </>

@@ -3,33 +3,120 @@
 import { useSyncExternalStore } from "react";
 
 export const AI_MODEL_OPTIONS = [
-  { id: "openrouter/free", label: "Auto (OpenRouter Free)" },
-  { id: "meta-llama/llama-3.3-70b-instruct:free", label: "Llama 3.3 70B (Free)" },
-  { id: "google/gemma-3-27b-it:free", label: "Gemma 3 27B (Free)" },
-  { id: "mistralai/mistral-small-3.1-24b-instruct:free", label: "Mistral Small 3.1 24B (Free)" },
+  {
+    id: "openrouter/free",
+    label: "Auto Smart Router",
+    tag: "Adaptive • Free",
+    description: "Automatically selects the best available free model on OpenRouter.",
+  },
+  {
+    id: "meta-llama/llama-3.3-70b-instruct:free",
+    label: "Llama 3.3 70B",
+    tag: "Deep Reasoning",
+    description: "High-capacity 70B open model for complex logic, writing, and Q&A.",
+  },
+  {
+    id: "google/gemma-3-27b-it:free",
+    label: "Gemma 3 27B",
+    tag: "Fast & Balanced",
+    description: "Responsive multimodal-grade instruction model with crisp summaries.",
+  },
+  {
+    id: "mistralai/mistral-small-3.1-24b-instruct:free",
+    label: "Mistral Small 3.1",
+    tag: "Concise & Code",
+    description: "Lean 24B model tuned for coding clarity and low-latency chat.",
+  },
 ];
 
 export const TTS_PROVIDER_OPTIONS = [
-  { id: "auto", label: "Auto (ElevenLabs → Kokoro)" },
-  { id: "elevenlabs", label: "ElevenLabs Only" },
-  { id: "kokoro", label: "Kokoro Local Only" },
+  {
+    id: "auto",
+    label: "Auto (ElevenLabs + Kokoro)",
+    description: "Uses ElevenLabs primary and automatically falls back to local Kokoro.",
+  },
+  {
+    id: "elevenlabs",
+    label: "ElevenLabs",
+    description: "Cloud neural voices powered by ElevenLabs Multilingual v2.",
+  },
+  {
+    id: "kokoro",
+    label: "Kokoro Local",
+    description: "On-server Kokoro ONNX voice synthesis (requires kokoro-js).",
+  },
 ];
 
 export const VOICE_OPTIONS = [
-  { id: "default", label: "Default Account Voice", provider: "auto" },
-  { id: "21m00Tcm4TlvDq8ikWAM", label: "Rachel (ElevenLabs)", provider: "elevenlabs" },
-  { id: "EXAVITQu4vr4xnSDxMaL", label: "Sarah (ElevenLabs)", provider: "elevenlabs" },
-  { id: "TX3LPaxmHKxFdv7VOQHJ", label: "Liam (ElevenLabs)", provider: "elevenlabs" },
-  { id: "pNInz6obpgDQGcFmaJgB", label: "Adam (ElevenLabs)", provider: "elevenlabs" },
-  { id: "am_adam", label: "Adam (Kokoro Local)", provider: "kokoro" },
-  { id: "af_heart", label: "Heart (Kokoro Local)", provider: "kokoro" },
-  { id: "af_bella", label: "Bella (Kokoro Local)", provider: "kokoro" },
-  { id: "bm_george", label: "George (Kokoro Local)", provider: "kokoro" },
+  {
+    id: "default",
+    label: "ElevenLabs Default",
+    style: "Account Default",
+    provider: "elevenlabs",
+    providerLabel: "ElevenLabs",
+  },
+  {
+    id: "21m00Tcm4TlvDq8ikWAM",
+    label: "Rachel",
+    style: "Warm & Clear",
+    provider: "elevenlabs",
+    providerLabel: "ElevenLabs",
+  },
+  {
+    id: "EXAVITQu4vr4xnSDxMaL",
+    label: "Sarah",
+    style: "Soft & Conversational",
+    provider: "elevenlabs",
+    providerLabel: "ElevenLabs",
+  },
+  {
+    id: "TX3LPaxmHKxFdv7VOQHJ",
+    label: "Liam",
+    style: "Confident & Crisp",
+    provider: "elevenlabs",
+    providerLabel: "ElevenLabs",
+  },
+  {
+    id: "pNInz6obpgDQGcFmaJgB",
+    label: "Adam (ElevenLabs)",
+    style: "Deep & Narrative",
+    provider: "elevenlabs",
+    providerLabel: "ElevenLabs",
+  },
+  {
+    id: "am_adam",
+    label: "Adam (Kokoro)",
+    style: "Deep & Calm",
+    provider: "kokoro",
+    providerLabel: "Kokoro Local",
+  },
+  {
+    id: "af_heart",
+    label: "Heart",
+    style: "Warm & Natural",
+    provider: "kokoro",
+    providerLabel: "Kokoro Local",
+  },
+  {
+    id: "af_bella",
+    label: "Bella",
+    style: "Bright & Expressive",
+    provider: "kokoro",
+    providerLabel: "Kokoro Local",
+  },
+  {
+    id: "bm_george",
+    label: "George",
+    style: "Crisp British",
+    provider: "kokoro",
+    providerLabel: "Kokoro Local",
+  },
 ];
 
 const KEYS = {
   model: "rudra_selected_model",
-  provider: "rudra_selected_tts_provider",
+  provider: "rudra_tts_provider",
+  legacyProvider: "rudra_selected_tts_provider",
   voice: "rudra_selected_voice",
 };
 
@@ -50,7 +137,10 @@ function readValidatedSettings() {
   if (typeof window === "undefined") return DEFAULT_SETTINGS;
 
   const rawModel = localStorage.getItem(KEYS.model) || DEFAULT_SETTINGS.selectedModel;
-  const rawProvider = localStorage.getItem(KEYS.provider) || DEFAULT_SETTINGS.selectedTtsProvider;
+  const rawProvider =
+    localStorage.getItem(KEYS.provider) ||
+    localStorage.getItem(KEYS.legacyProvider) ||
+    DEFAULT_SETTINGS.selectedTtsProvider;
   const rawVoice = localStorage.getItem(KEYS.voice) || DEFAULT_SETTINGS.selectedVoice;
 
   const sig = `${rawModel}|${rawProvider}|${rawVoice}`;
@@ -93,7 +183,6 @@ export function updateAiSettings(partial) {
   if (partial.selectedTtsProvider && VALID_PROVIDERS.has(partial.selectedTtsProvider)) {
     localStorage.setItem(KEYS.provider, partial.selectedTtsProvider);
 
-    // Keep voice compatible when switching to an explicit provider
     const currentVoice = partial.selectedVoice || localStorage.getItem(KEYS.voice) || "default";
     const voiceMeta = VOICE_OPTIONS.find((v) => v.id === currentVoice);
     if (partial.selectedTtsProvider === "kokoro" && voiceMeta?.provider !== "kokoro") {

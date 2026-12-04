@@ -6,8 +6,8 @@ import { logger } from "@backend/utils/logger";
 import { generateSpeech, TTSError } from "@backend/services/tts/ttsProvider";
 import { validateTtsProvider, validateTtsVoice } from "@backend/config/allowlists";
 
-// Rate limiter: 10 voice generation requests per authenticated user per 15 minutes.
-const voiceLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, maxAttempts: 10 });
+// Rate limiter: 30 voice generation/preview requests per authenticated user per 15 minutes.
+const voiceLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, maxAttempts: 30 });
 
 export async function POST(req) {
   const requestId = logger.generateRequestId();

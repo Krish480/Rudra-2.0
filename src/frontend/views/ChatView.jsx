@@ -8,8 +8,10 @@ import ChatInput from "@frontend/components/chat/ChatInput";
 import Header from "@frontend/components/layout/Header";
 import RudraPresence from "@frontend/components/presence/RudraPresence";
 import { getAiSettings } from "@frontend/lib/aiSettings";
+import { useTheme } from "@frontend/lib/theme";
 
 export default function ChatView() {
+  useTheme();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [messages, setMessages] = useState([]);
@@ -535,7 +537,8 @@ export default function ChatView() {
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
           activeTitle={activeTitle}
-          user={currentUser}
+          onNewChat={createNewChat}
+          isCreatingChat={isCreatingChat}
         />
 
         <ChatArea
