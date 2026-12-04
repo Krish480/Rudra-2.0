@@ -1,22 +1,15 @@
 import { NextResponse } from "next/server";
-import { validateSameOrigin } from "@/lib/validation";
-import { logger } from "@/lib/logger";
+import { validateSameOrigin } from "@backend/middleware/validation";
+import { logger } from "@backend/utils/logger";
 
 export async function POST(req) {
   const requestId = logger.generateRequestId();
 
   if (req && !validateSameOrigin(req)) {
-    return NextResponse.json(
-      { message: "Cross-origin request forbidden" },
-      { status: 403 }
-    );
+    return NextResponse.json({ message: "Cross-origin request forbidden" }, { status: 403 });
   }
 
-  const response = NextResponse.json(
-    { message: "Logged out successfully" },
-    { status: 200 }
-  );
-
+  const response = NextResponse.json({ message: "Logged out successfully" }, { status: 200 });
   logger.info("Logout successful", { requestId, route: "/api/auth/logout" });
 
   response.cookies.set("rudra_token", "", {
@@ -29,4 +22,3 @@ export async function POST(req) {
 
   return response;
 }
-

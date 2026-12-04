@@ -23,6 +23,7 @@
 # misc
 .DS_Store
 *.pem
+.cache/
 
 # debug
 npm-debug.log*
@@ -30,12 +31,11 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files — NEVER commit real credentials
+# .env* catches: .env, .env.local, .env.development.local, .env.production.local, etc.
+# Only .env.example (template with placeholders) is allowed in the repository.
 .env*
 !.env.example
-.env
-.env.local
-.env.*.local
 
 # vercel
 .vercel

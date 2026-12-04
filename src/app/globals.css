@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@import "../styles/theme.css";
+@import "../frontend/styles/theme.css";
 
 .quick-card {
   background: var(--bg-card);

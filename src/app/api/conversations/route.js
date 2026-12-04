@@ -1,68 +1,47 @@
 import { NextResponse } from "next/server";
-import pool from "@/lib/db";
-import { authenticateRequest } from "@/lib/auth";
-import { validatePositiveInt, validateSameOrigin } from "@/lib/validation";
-import { logger } from "@/lib/logger";
+import { requireAuthenticatedUser } from "@backend/middleware/auth";
+import { createRateLimiter, rateLimitResponse } from "@backend/middleware/rate-limit";
+import { logger } from "@backend/utils/logger";
+import { createConversation, listConversations } from "@backend/services/conversationService";
 
-// Create a new conversation for the authenticated user
+// Rate limiter: 20 conversation creations per authenticated user per 15 minutes.
+const createConversationLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, maxAttempts: 20 });
+
 export async function POST(req) {
-    const requestId = logger.generateRequestId();
+  const requestId = logger.generateRequestId();
 
-    try {
-        if (!validateSameOrigin(req)) {
-            return NextResponse.json({ message: "Cross-origin request forbidden" }, { status: 403 });
-        }
-        const auth = authenticateRequest(req);
-        if (auth.error) {
-            return NextResponse.json({ message: auth.error }, { status: auth.status });
-        }
-        const decoded = auth.decoded;
+  try {
+    const auth = requireAuthenticatedUser(req, { sameOrigin: true });
+    if (auth.errorResponse) return auth.errorResponse;
 
-        const userId = validatePositiveInt(decoded.id);
-        if (!userId) {
-            return NextResponse.json({ message: "Invalid user token identity" }, { status: 401 });
-        }
-
-        const [result] = await pool.query(
-            "INSERT INTO conversations (user_id, title) VALUES (?, ?)",
-            [userId, "New Chat"]
-        );
-
-        return NextResponse.json({
-            conversationId: result.insertId
-        });
-
-    } catch (error) {
-        logger.error("Create Conversation API Error", { requestId, route: "POST /api/conversations", error: error.message || error.code });
-        return NextResponse.json({ message: "Failed to create conversation" }, { status: 500 });
+    const limit = createConversationLimiter.check(`conv-create:${auth.userId}`);
+    if (!limit.allowed) {
+      return rateLimitResponse(limit.retryAfterMs);
     }
+
+    const result = await createConversation(auth.userId);
+    if (!result.ok) {
+      return NextResponse.json({ message: result.message }, { status: result.status });
+    }
+
+    return NextResponse.json({ conversationId: result.conversationId });
+  } catch (error) {
+    logger.error("Create Conversation API Error", { requestId, route: "POST /api/conversations", error: error.message || error.code });
+    return NextResponse.json({ message: "Failed to create conversation" }, { status: 500 });
+  }
 }
 
-// Get all conversations for the authenticated user
 export async function GET(req) {
-    const requestId = logger.generateRequestId();
+  const requestId = logger.generateRequestId();
 
-    try {
-        const auth = authenticateRequest(req);
-        if (auth.error) {
-            return NextResponse.json({ message: auth.error }, { status: auth.status });
-        }
-        const decoded = auth.decoded;
+  try {
+    const auth = requireAuthenticatedUser(req);
+    if (auth.errorResponse) return auth.errorResponse;
 
-        const userId = validatePositiveInt(decoded.id);
-        if (!userId) {
-            return NextResponse.json({ message: "Invalid user token identity" }, { status: 401 });
-        }
-
-        const [rows] = await pool.query(
-            "SELECT id, title, created_at FROM conversations WHERE user_id = ? ORDER BY created_at DESC",
-            [userId]
-        );
-
-        return NextResponse.json(rows);
-
-    } catch (error) {
-        logger.error("Get Conversations API Error", { requestId, route: "GET /api/conversations", error: error.message || error.code });
-        return NextResponse.json({ message: "Failed to fetch conversations" }, { status: 500 });
-    }
+    const conversations = await listConversations(auth.userId);
+    return NextResponse.json(conversations);
+  } catch (error) {
+    logger.error("Get Conversations API Error", { requestId, route: "GET /api/conversations", error: error.message || error.code });
+    return NextResponse.json({ message: "Failed to fetch conversations" }, { status: 500 });
+  }
 }

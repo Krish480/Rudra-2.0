@@ -6,14 +6,14 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --import ./tests/register-loader.mjs --test tests/*.test.js"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.8",
     "@react-three/fiber": "^9.7.0",
     "axios": "^1.13.6",
     "bcryptjs": "^3.0.3",
-    "elevenlabs": "^1.59.0",
     "jsonwebtoken": "^9.0.3",
     "mysql2": "^3.18.2",
     "next": "16.1.6",
@@ -25,6 +25,6 @@
     "@tailwindcss/postcss": "^4",
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
-    "tailwindcss": "^4"
+    "tailwindcss": "^4.3.5"
   }
 }
