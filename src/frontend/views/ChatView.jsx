@@ -23,6 +23,7 @@ export default function ChatView() {
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isAuthChecked, setIsAuthChecked] = useState(false);
+  const [currentUser, setCurrentUser] = useState(null);
 
   // Presence Mode state
   const [presenceOpen, setPresenceOpen] = useState(false);
@@ -45,19 +46,30 @@ export default function ChatView() {
     };
   }, []);
 
+  /* Open desktop sidebar automatically on >=768px viewports */
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth >= 768) {
+      setSidebarOpen(true);
+    }
+  }, []);
+
   /* Verify authentication via /api/auth/me (HttpOnly cookie sent automatically) */
   useEffect(() => {
     const checkAuth = async () => {
       try {
         const res = await fetch("/api/auth/me");
         if (res.ok) {
+          const userData = await res.json();
+          setCurrentUser(userData);
           setIsAuthenticated(true);
         } else {
+          setCurrentUser(null);
           setIsAuthenticated(false);
           router.push("/login");
         }
       } catch (err) {
         console.error("Auth check failed:", err);
+        setCurrentUser(null);
         setIsAuthenticated(false);
         router.push("/login");
       } finally {
@@ -475,9 +487,12 @@ export default function ChatView() {
     setPresenceReply(null);
   }, []);
 
+  const activeConversationObj = conversations.find((c) => c.id === activeConversation);
+  const activeTitle = activeConversationObj?.title || null;
+
   if (!isAuthChecked || !isAuthenticated) {
     return (
-      <div className="h-screen w-screen relative flex items-center justify-center futuristic-bg bg-[var(--bg-main)]">
+      <div className="h-[100dvh] w-full relative flex items-center justify-center futuristic-bg bg-[var(--bg-main)]">
         <div className="flex flex-col items-center gap-4 select-none">
           <svg className="animate-spin h-10 w-10 text-[var(--accent-color)]" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -492,27 +507,50 @@ export default function ChatView() {
   }
 
   return (
-    <div className="h-screen w-screen relative futuristic-bg overflow-hidden bg-[var(--bg-main)]">
-
-      {/* Fixed Header */}
-      <Header setSidebarOpen={setSidebarOpen} />
-
-      {/* Main Chat Frame */}
-      <main className="absolute inset-0 z-10 flex flex-col overflow-hidden">
-        {/* Scrollable messages container */}
-        <ChatArea messages={messages} loading={isAiResponding} isChatLoading={isChatLoading} onQuickAction={setMessage} />
-      </main>
-
-      {/* Dedicated Fixed Bottom Input Dock */}
-      <ChatInput
-        message={message}
-        setMessage={setMessage}
-        sendMessage={sendMessage}
-        loading={isAiResponding}
-        error={error}
-        setError={setError}
-        onActivatePresence={openPresence}
+    <div className="h-[100dvh] w-full relative futuristic-bg overflow-hidden bg-[var(--bg-main)] flex">
+      {/* Sidebar Drawer / Collapsible Desktop Panel */}
+      <Sidebar
+        sidebarOpen={sidebarOpen}
+        setSidebarOpen={setSidebarOpen}
+        user={currentUser}
+        conversations={conversations}
+        activeConversation={activeConversation}
+        createNewChat={createNewChat}
+        loadConversation={loadConversation}
+        renameConversation={renameConversation}
+        deleteConversation={deleteConversation}
+        isCreatingChat={isCreatingChat}
       />
+
+      {/* Main Column: Sticky Header + Scrollable ChatArea + Bottom Input Dock */}
+      <div className="flex-1 flex flex-col min-w-0 h-full relative z-10 overflow-hidden">
+        <Header
+          sidebarOpen={sidebarOpen}
+          onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
+          activeTitle={activeTitle}
+          user={currentUser}
+        />
+
+        <main className="flex-1 min-h-0 flex flex-col overflow-hidden relative">
+          <ChatArea
+            messages={messages}
+            loading={isAiResponding}
+            isChatLoading={isChatLoading}
+            onQuickAction={setMessage}
+            user={currentUser}
+          />
+        </main>
+
+        <ChatInput
+          message={message}
+          setMessage={setMessage}
+          sendMessage={sendMessage}
+          loading={isAiResponding}
+          error={error}
+          setError={setError}
+          onActivatePresence={openPresence}
+        />
+      </div>
 
       {/* Rudra Presence Mode Overlay */}
       <RudraPresence
@@ -522,19 +560,6 @@ export default function ChatView() {
         isAiResponding={isAiResponding}
         presenceReply={presenceReply}
         clearPresenceReply={clearPresenceReply}
-      />
-
-      {/* Sidebar Drawer Panel */}
-      <Sidebar
-        sidebarOpen={sidebarOpen}
-        setSidebarOpen={setSidebarOpen}
-        conversations={conversations}
-        activeConversation={activeConversation}
-        createNewChat={createNewChat}
-        loadConversation={loadConversation}
-        renameConversation={renameConversation}
-        deleteConversation={deleteConversation}
-        isCreatingChat={isCreatingChat}
       />
     </div>
   );

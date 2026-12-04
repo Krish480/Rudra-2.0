@@ -6,6 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import AiVoiceSettings from "@frontend/components/settings/AiVoiceSettings";
 import GoogleAuthButton from "@frontend/components/auth/GoogleAuthButton";
+import UserAvatar from "@frontend/components/auth/UserAvatar";
 
 const PROFILE_QUERY_MESSAGES = {
   google_already_linked: "That Google account is already linked to another Rudra account.",
@@ -17,7 +18,6 @@ function ProfileContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [avatarFailed, setAvatarFailed] = useState(false);
 
   // Connected accounts state
   const [accountMessage, setAccountMessage] = useState("");
@@ -74,7 +74,6 @@ function ProfileContent() {
       if (res.ok) {
         const data = await res.json();
         setUser(data);
-        setAvatarFailed(false);
         fetchMemories();
       } else if (res.status === 401) {
         router.push("/login");
@@ -254,7 +253,6 @@ function ProfileContent() {
     day: "numeric",
   });
 
-  const initialLetter = user.username.charAt(0).toUpperCase();
   const providerLabel =
     user.authProvider === "both"
       ? "Email + Google"
@@ -263,69 +261,76 @@ function ProfileContent() {
       : "Email & Password";
 
   return (
-    <div className="h-[100dvh] w-screen relative overflow-hidden futuristic-bg bg-[var(--bg-main)] p-4 sm:p-10 flex items-center justify-center">
+    <div className="h-[100dvh] w-full overflow-y-auto futuristic-bg bg-[var(--bg-main)] scrollbar-thin">
       {/* Shifting radial lighting elements */}
-      <div className="absolute top-1/4 left-1/4 w-80 h-80 bg-orange-600/10 rounded-full blur-3xl pointer-events-none"></div>
-      <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div className="fixed top-1/4 left-1/4 w-80 h-80 bg-orange-600/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="fixed bottom-1/4 right-1/4 w-96 h-96 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="glass-card max-w-3xl w-full rounded-3xl p-5 sm:p-8 z-10 border border-[var(--border-color)] bg-[var(--bg-card)]/50 backdrop-blur-xl transition-all duration-300 shadow-2xl overflow-y-auto max-h-[92dvh] scrollbar-thin">
-
-        {/* Back to Chat header button */}
-        <div className="flex justify-between items-center mb-6 sm:mb-8">
+      <div className="relative z-10 max-w-4xl mx-auto px-4 py-6 sm:px-6 sm:py-8 space-y-6 pb-[max(2rem,env(safe-area-inset-bottom))]">
+        {/* Top Navigation Bar */}
+        <div className="flex justify-between items-center">
           <Link
             href="/"
-            className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-all cursor-pointer"
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]/60 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--accent-color)]/40 transition-all cursor-pointer min-h-[40px]"
           >
             <span>←</span> Back to Chat
           </Link>
-          <div className="relative w-8 h-8 drop-shadow-[0_0_8px_var(--accent-glow)]">
-            <Image
-              src="/Rudra logo.png"
-              fill
-              className="object-contain"
-              alt="Rudra"
-            />
-          </div>
-        </div>
-
-        {/* Main Hero Header */}
-        <div className="flex flex-col sm:flex-row items-center gap-5 pb-6 border-b border-[var(--border-color)] mb-6 select-none">
-          {user.avatarUrl && !avatarFailed ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={user.avatarUrl}
-              alt={`${user.username} avatar`}
-              referrerPolicy="no-referrer"
-              onError={() => setAvatarFailed(true)}
-              className="w-20 h-20 rounded-2xl object-cover border border-[var(--accent-color)]/40 shadow-xl shadow-[var(--accent-glow)] shrink-0"
-            />
-          ) : (
-            <div className="w-20 h-20 rounded-2xl flex items-center justify-center text-3xl font-black bg-gradient-to-tr from-[var(--accent-color)] to-orange-400 text-white shadow-xl shadow-[var(--accent-glow)] shrink-0">
-              {initialLetter}
+          <div className="flex items-center gap-2.5">
+            <div className="relative w-7 h-7 drop-shadow-[0_0_8px_var(--accent-glow)]">
+              <Image src="/Rudra logo.png" fill className="object-contain" alt="Rudra" />
             </div>
-          )}
-          <div className="text-center sm:text-left min-w-0">
-            <h2 className="text-2xl sm:text-3xl font-black bg-gradient-to-r from-[var(--text-primary)] to-[var(--text-secondary)] bg-clip-text text-transparent truncate">
-              {user.username}
-            </h2>
-            <p className="text-xs sm:text-sm text-[var(--accent-color)] font-semibold mt-1">
-              {user.email || "No email linked"}
-            </p>
-            <span className="inline-block mt-2 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[var(--accent-color)]/15 border border-[var(--accent-color)]/30 text-[var(--accent-color)]">
-              {providerLabel}
+            <span className="text-xs font-bold uppercase tracking-widest text-[var(--text-secondary)]">
+              Rudra Profile
             </span>
           </div>
         </div>
 
-        {/* Profile Grid metrics */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6 select-none">
-          {/* User Metadata */}
-          <div className="glass-card p-5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)]/30 space-y-4">
+        {/* Hero Summary Card */}
+        <div className="glass-card rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] bg-[var(--bg-card)]/50 backdrop-blur-xl flex flex-col sm:flex-row items-center justify-between gap-5 select-none">
+          <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left min-w-0">
+            <UserAvatar user={user} sizeClass="w-20 h-20 text-3xl" roundedClass="rounded-2xl" />
+            <div className="min-w-0">
+              <h2 className="text-2xl sm:text-3xl font-black bg-gradient-to-r from-[var(--text-primary)] to-[var(--text-secondary)] bg-clip-text text-transparent truncate">
+                {user.username}
+              </h2>
+              <p className="text-xs sm:text-sm text-[var(--accent-color)] font-semibold mt-0.5 truncate">
+                {user.email || "No email linked"}
+              </p>
+              <span className="inline-block mt-2 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[var(--accent-color)]/15 border border-[var(--accent-color)]/30 text-[var(--accent-color)]">
+                {providerLabel}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 w-full sm:w-auto shrink-0">
+            <div className="text-center px-4 py-3 rounded-2xl bg-black/15 border border-[var(--border-color)]">
+              <div className="text-2xl font-black text-[var(--accent-color)]">{user.totalConversations}</div>
+              <div className="text-[10px] font-bold text-[var(--text-muted)] uppercase mt-0.5">
+                Total Chats
+              </div>
+            </div>
+            <div className="text-center px-4 py-3 rounded-2xl bg-black/15 border border-[var(--border-color)]">
+              <div className="text-2xl font-black text-green-500">{memoriesLoading ? "…" : memories.length}</div>
+              <div className="text-[10px] font-bold text-[var(--text-muted)] uppercase mt-0.5">
+                Memories
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Account & Connected Accounts Grid (1 col mobile, 2 cols desktop) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Account Information */}
+          <div className="glass-card p-5 sm:p-6 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)]/40 space-y-4 select-none">
             <div className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
               Account Information
             </div>
 
             <div className="space-y-3 text-xs sm:text-sm">
+              <div className="flex justify-between gap-3">
+                <span className="text-[var(--text-muted)] shrink-0">Username</span>
+                <span className="font-semibold text-[var(--text-primary)] truncate">{user.username}</span>
+              </div>
               <div className="flex justify-between gap-3">
                 <span className="text-[var(--text-muted)] shrink-0">Email</span>
                 <span className="font-semibold text-[var(--text-primary)] truncate">
@@ -334,7 +339,7 @@ function ProfileContent() {
               </div>
               <div className="flex justify-between">
                 <span className="text-[var(--text-muted)]">User ID</span>
-                <span className="font-mono text-gray-500">#{user.id}</span>
+                <span className="font-mono text-[var(--text-secondary)]">#{user.id}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[var(--text-muted)]">Joined Date</span>
@@ -343,101 +348,79 @@ function ProfileContent() {
             </div>
           </div>
 
-          {/* Stats Metrics */}
-          <div className="glass-card p-5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)]/30 space-y-4 flex flex-col justify-between">
-            <div className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
-              Rudra AI Metrics
-            </div>
-
-            <div className="grid grid-cols-2 gap-4 py-2">
-              <div className="text-center p-3 rounded-xl bg-black/10">
-                <div className="text-2xl font-black text-[var(--accent-color)]">{user.totalConversations}</div>
-                <div className="text-[9px] sm:text-[10px] font-bold text-[var(--text-muted)] uppercase mt-1">
-                  Total Chats
-                </div>
+          {/* Connected Accounts Card */}
+          <div className="glass-card p-5 sm:p-6 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)]/40 space-y-4 flex flex-col justify-between">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
+                  Connected Accounts
+                </h3>
+                <p className="text-xs text-[var(--text-muted)] mt-1">
+                  {user.googleLinked
+                    ? "Your Google account is linked for one-tap sign-in."
+                    : "Link Google to sign in with Gmail alongside your password."}
+                </p>
               </div>
-              <div className="text-center p-3 rounded-xl bg-black/10">
-                <div className="text-2xl font-black text-green-500">{memoriesLoading ? "…" : memories.length}</div>
-                <div className="text-[9px] sm:text-[10px] font-bold text-[var(--text-muted)] uppercase mt-1">
-                  Stored Memories
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Connected Accounts Card */}
-        <div className="glass-card p-5 sm:p-6 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)]/30 mb-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h3 className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
-                Connected Accounts
-              </h3>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                {user.googleLinked
-                  ? "Your Google account is linked for one-tap sign-in."
-                  : "Link your Google account to sign in with Gmail alongside your password."}
-              </p>
-            </div>
-            <span
-              className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider self-start sm:self-auto ${
-                user.googleLinked
-                  ? "bg-green-500/15 border border-green-500/30 text-green-400"
-                  : "bg-white/5 border border-[var(--border-color)] text-[var(--text-muted)]"
-              }`}
-            >
-              {user.googleLinked ? "Google Connected" : "Not Connected"}
-            </span>
-          </div>
-
-          {accountMessage && (
-            <div className="p-3 rounded-xl border border-green-500/25 bg-green-500/10 text-green-400 text-xs">
-              ✅ {accountMessage}
-            </div>
-          )}
-
-          {accountError && (
-            <div className="p-3 rounded-xl border border-red-500/25 bg-red-500/10 text-red-400 text-xs flex items-center justify-between gap-2">
-              <span>⚠️ {accountError}</span>
-              <button
-                onClick={() => setAccountError("")}
-                className="font-bold opacity-70 hover:opacity-100 cursor-pointer"
-                aria-label="Dismiss account error"
+              <span
+                className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${
+                  user.googleLinked
+                    ? "bg-green-500/15 border border-green-500/30 text-green-400"
+                    : "bg-white/5 border border-[var(--border-color)] text-[var(--text-muted)]"
+                }`}
               >
-                ✕
-              </button>
+                {user.googleLinked ? "Connected" : "Not Linked"}
+              </span>
             </div>
-          )}
 
-          {user.googleLinked ? (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-              <div className="text-xs text-[var(--text-secondary)]">
-                Linked email: <span className="font-semibold text-[var(--text-primary)]">{user.email || "Verified Google Account"}</span>
-                {user.authProvider === "google" && (
-                  <p className="text-[11px] text-[var(--text-muted)] mt-1">
-                    Signed up with Google-only access. Set a local password before unlinking.
-                  </p>
-                )}
+            {accountMessage && (
+              <div className="p-3 rounded-xl border border-green-500/25 bg-green-500/10 text-green-400 text-xs">
+                ✅ {accountMessage}
               </div>
-              <button
-                type="button"
-                onClick={handleUnlinkGoogle}
-                disabled={isUnlinking}
-                className="px-4 py-2.5 rounded-xl border border-red-500/25 bg-red-500/10 text-red-400 text-xs font-semibold hover:bg-red-500/20 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
-              >
-                {isUnlinking ? "Unlinking..." : "Unlink Google Account"}
-              </button>
-            </div>
-          ) : (
-            <GoogleAuthButton
-              label="Link Google Account"
-              mode="link"
-              onError={(msg) => {
-                setAccountMessage("");
-                setAccountError(msg);
-              }}
-            />
-          )}
+            )}
+
+            {accountError && (
+              <div className="p-3 rounded-xl border border-red-500/25 bg-red-500/10 text-red-400 text-xs flex items-center justify-between gap-2">
+                <span>⚠️ {accountError}</span>
+                <button
+                  onClick={() => setAccountError("")}
+                  className="font-bold opacity-70 hover:opacity-100 cursor-pointer"
+                  aria-label="Dismiss account error"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
+            {user.googleLinked ? (
+              <div className="space-y-3 pt-1">
+                <div className="text-xs text-[var(--text-secondary)] truncate">
+                  Linked: <span className="font-semibold text-[var(--text-primary)]">{user.email || "Verified Google Account"}</span>
+                  {user.authProvider === "google" && (
+                    <p className="text-[11px] text-[var(--text-muted)] mt-1 whitespace-normal">
+                      Signed up with Google-only access. Set a local password before unlinking.
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={handleUnlinkGoogle}
+                  disabled={isUnlinking}
+                  className="w-full min-h-[42px] px-4 py-2 rounded-xl border border-red-500/25 bg-red-500/10 text-red-400 text-xs font-semibold hover:bg-red-500/20 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {isUnlinking ? "Unlinking..." : "Unlink Google Account"}
+                </button>
+              </div>
+            ) : (
+              <GoogleAuthButton
+                label="Link Google Account"
+                mode="link"
+                onError={(msg) => {
+                  setAccountMessage("");
+                  setAccountError(msg);
+                }}
+              />
+            )}
+          </div>
         </div>
 
         {/* AI & Voice Preferences */}
