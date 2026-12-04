@@ -295,7 +295,7 @@ export default function SettingsView() {
       />
 
       {/* Sticky Top Header */}
-      <header className="sticky top-0 z-30 h-14 px-4 sm:px-6 border-b border-[var(--border-color)] backdrop-blur-xl bg-[var(--bg-header)]">
+      <header className="fixed w-full top-0 z-30 h-14 px-4 sm:px-6 border-b border-[var(--border-color)] backdrop-blur-xl bg-[var(--bg-header)]">
         <div className="max-w-5xl mx-auto h-full flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <Link

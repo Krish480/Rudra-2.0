@@ -1,47 +1,75 @@
-/* eslint-disable react-hooks/set-state-in-effect */
 "use client";
 
-import { Canvas } from "@react-three/fiber";
-import { useEffect, useState } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { useRef, useSyncExternalStore } from "react";
+import * as THREE from "three";
 import RudraCore from "./RudraCore";
+
+const MAX_PARALLAX_RAD = 0.12;
+
+function subscribeReducedMotion(callback) {
+  if (typeof window === "undefined") return () => {};
+  const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  mediaQuery.addEventListener("change", callback);
+  return () => mediaQuery.removeEventListener("change", callback);
+}
+
+function getReducedMotionSnapshot() {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function getReducedMotionServerSnapshot() {
+  return false;
+}
+
+function ParallaxRig({ reducedMotion, children }) {
+  const rigRef = useRef(null);
+
+  useFrame((frameState, delta) => {
+    const group = rigRef.current;
+    if (!group) return;
+
+    const targetX = reducedMotion
+      ? 0
+      : THREE.MathUtils.clamp(-frameState.pointer.y * MAX_PARALLAX_RAD, -MAX_PARALLAX_RAD, MAX_PARALLAX_RAD);
+    const targetY = reducedMotion
+      ? 0
+      : THREE.MathUtils.clamp(frameState.pointer.x * MAX_PARALLAX_RAD, -MAX_PARALLAX_RAD, MAX_PARALLAX_RAD);
+
+    const smoothFactor = Math.min(1, delta * 4.5);
+    group.rotation.x = THREE.MathUtils.lerp(group.rotation.x, targetX, smoothFactor);
+    group.rotation.y = THREE.MathUtils.lerp(group.rotation.y, targetY, smoothFactor);
+  });
+
+  return <group ref={rigRef}>{children}</group>;
+}
 
 /**
  * PresenceScene — React Three Fiber Canvas boundary.
- * Renders the 3D visual engine behind the DOM UI HUD.
+ * Renders the 3D visual engine behind the DOM UI HUD with subtle pointer parallax.
  */
 export default function PresenceScene({ state }) {
-    const [reducedMotion, setReducedMotion] = useState(false);
+  const reducedMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    getReducedMotionServerSnapshot
+  );
 
-    useEffect(() => {
-        const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-        setReducedMotion(mediaQuery.matches);
-        
-        const onChange = (e) => setReducedMotion(e.matches);
-        mediaQuery.addEventListener("change", onChange);
-        return () => mediaQuery.removeEventListener("change", onChange);
-    }, []);
+  return (
+    <div className="absolute inset-0 z-0 pointer-events-none">
+      <Canvas
+        camera={{ position: [0, 0, 9], fov: 45 }}
+        gl={{ alpha: true, antialias: true }}
+        eventSource={typeof window !== "undefined" ? window.document.body : undefined}
+        eventPrefix="client"
+      >
+        <ambientLight intensity={0.18} />
 
-    return (
-        <div className="absolute inset-0 z-0 pointer-events-none">
-            {/* 
-                Canvas natively scales and handles window resize.
-                Setting position Z further back to accommodate orbital rings.
-            */}
-            <Canvas
-                camera={{ position: [0, 0, 9], fov: 45 }}
-                gl={{ alpha: true, antialias: true }}
-                // Avoid reacting to DOM events to keep it strictly visual
-                eventSource={typeof window !== "undefined" ? window.document.body : undefined}
-                eventPrefix="client"
-            >
-                {/* 
-                  Minimal ambient light. 
-                  The primary illumination comes from the PointLight inside RudraCore.
-                */}
-                <ambientLight intensity={0.15} />
-                
-                <RudraCore state={state} reducedMotion={reducedMotion} />
-            </Canvas>
-        </div>
-    );
+        <ParallaxRig reducedMotion={reducedMotion}>
+          <RudraCore state={state} reducedMotion={reducedMotion} />
+        </ParallaxRig>
+      </Canvas>
+    </div>
+  );
 }
