@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import config, { isGeminiConfigured } from "@backend/config/env";
+import config from "@backend/config/env";
 import { requireAuthenticatedUser } from "@backend/middleware/auth";
 import { logger } from "@backend/utils/logger";
 import { getKokoroHealth } from "@backend/services/tts/providers/kokoroProvider";
+import { verifyGeminiStatus } from "@backend/services/ai/geminiClient";
 
 const STATUS_CACHE_TTL_MS = 60 * 1000;
 const PLACEHOLDER_KEYS = new Set([
@@ -176,15 +177,6 @@ async function checkOpenRouterStatus() {
   }
 }
 
-function checkGeminiStatus() {
-  const configured = isGeminiConfigured();
-  return {
-    configured,
-    status: configured ? "ok" : "not_configured",
-    webSearchEnabled: true,
-  };
-}
-
 export async function GET(req) {
   const requestId = logger.generateRequestId();
 
@@ -204,12 +196,12 @@ export async function GET(req) {
       });
     }
 
-    const [elevenlabs, openrouter] = await Promise.all([
+    const [elevenlabs, openrouter, gemini] = await Promise.all([
       checkElevenLabsStatus(),
       checkOpenRouterStatus(),
+      verifyGeminiStatus({ forceRefresh }),
     ]);
     const kokoro = getKokoroHealth();
-    const gemini = checkGeminiStatus();
 
     const payload = {
       checkedAt: new Date(now).toISOString(),

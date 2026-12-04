@@ -10,6 +10,7 @@ export const ALLOWED_AI_MODELS = [
     id: "gemini-2.5-flash",
     label: "Gemini 2.5 Flash",
     provider: "gemini",
+    geminiTier: "flash",
     webSearch: true,
     description: "Live Web Search, fast & current (Google Gemini)",
   },
@@ -17,6 +18,7 @@ export const ALLOWED_AI_MODELS = [
     id: "gemini-2.5-pro",
     label: "Gemini 2.5 Pro",
     provider: "gemini",
+    geminiTier: "pro",
     webSearch: true,
     description: "Live Web Search & deep reasoning (Google Gemini)",
   },
@@ -50,20 +52,31 @@ export const ALLOWED_AI_MODELS = [
   },
 ];
 
+const MODEL_ALIASES = {
+  "gemini-flash": "gemini-2.5-flash",
+  "gemini-pro": "gemini-2.5-pro",
+};
+
 const ALLOWED_AI_MODEL_MAP = new Map(ALLOWED_AI_MODELS.map((m) => [m.id, m]));
 
 export function getAiModelConfig(modelId) {
-  return ALLOWED_AI_MODEL_MAP.get(modelId) || ALLOWED_AI_MODEL_MAP.get(DEFAULT_AI_MODEL);
+  const canonical = MODEL_ALIASES[modelId] || modelId;
+  return ALLOWED_AI_MODEL_MAP.get(canonical) || ALLOWED_AI_MODEL_MAP.get(DEFAULT_AI_MODEL);
 }
 
 export function validateAiModel(model) {
   if (model === undefined || model === null || model === "") {
     return { valid: true, model: DEFAULT_AI_MODEL };
   }
-  if (typeof model !== "string" || !ALLOWED_AI_MODEL_MAP.has(model.trim())) {
+  if (typeof model !== "string") {
     return { valid: false, model: null };
   }
-  return { valid: true, model: model.trim() };
+  const trimmed = model.trim();
+  const canonical = MODEL_ALIASES[trimmed] || trimmed;
+  if (!ALLOWED_AI_MODEL_MAP.has(canonical)) {
+    return { valid: false, model: null };
+  }
+  return { valid: true, model: canonical };
 }
 
 export const DEFAULT_TTS_PROVIDER = "auto";

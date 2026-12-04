@@ -34,7 +34,7 @@ import {
 } from "@frontend/lib/aiSettings";
 
 const PREVIEW_SAMPLE_TEXT =
-  "Namaste! I am Rudra, your personal AI assistant. How can we build together today?";
+  "Hello! I am Rudra, your personal AI assistant. How can we build together today?";
 
 const SPRING_TRANSITION = { type: "spring", stiffness: 420, damping: 32 };
 
@@ -57,7 +57,21 @@ function getModelHealthBadge(model, providerStatus) {
     if (!g?.configured || g.status === "not_configured") {
       return { label: "API Key Missing", tone: "amber" };
     }
-    return { label: "Live Web Search", tone: "emerald" };
+    if (g.status === "invalid_key") {
+      return { label: "Invalid Key", tone: "red" };
+    }
+    if (g.status === "quota_exceeded") {
+      return { label: "Quota Exceeded", tone: "red" };
+    }
+    if (g.status === "ok") {
+      const resolvedName =
+        model.id.includes("pro") ? g.activeProModel : g.activeFlashModel;
+      return {
+        label: resolvedName ? `Live Web Search • ${resolvedName}` : "Live Web Search",
+        tone: "emerald",
+      };
+    }
+    return { label: "Unreachable", tone: "amber" };
   }
 
   const or = providerStatus.openrouter;
@@ -237,6 +251,28 @@ export default function SettingsView() {
       selectedVoice: voice.id,
       selectedTtsProvider: voice.id === "default" ? "auto" : voice.provider,
     });
+  };
+
+  const handleSelectProvider = (providerId) => {
+    const currentVoiceMeta = VOICE_OPTIONS.find((v) => v.id === selectedVoice);
+
+    if (providerId === "kokoro" && currentVoiceMeta?.provider !== "kokoro") {
+      updateAiSettings({
+        selectedTtsProvider: "kokoro",
+        selectedVoice: "af_heart",
+      });
+      return;
+    }
+
+    if (providerId === "elevenlabs" && currentVoiceMeta?.provider === "kokoro") {
+      updateAiSettings({
+        selectedTtsProvider: "elevenlabs",
+        selectedVoice: "default",
+      });
+      return;
+    }
+
+    updateAiSettings({ selectedTtsProvider: providerId });
   };
 
   const handlePreviewVoice = async (e, voice) => {
@@ -658,7 +694,7 @@ export default function SettingsView() {
                   <button
                     key={prov.id}
                     type="button"
-                    onClick={() => updateAiSettings({ selectedTtsProvider: prov.id })}
+                    onClick={() => handleSelectProvider(prov.id)}
                     className={`relative px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                       isSelected
                         ? "text-[var(--text-primary)]"

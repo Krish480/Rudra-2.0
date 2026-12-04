@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { getAiModelConfig, validateAiModel } from "@backend/config/allowlists";
 import { AIProviderError, classifyAIHttpError } from "@backend/services/ai/aiError";
+import { selectBestGeminiModel } from "@backend/services/ai/geminiClient";
 import { getKokoroHealth } from "@backend/services/tts/providers/kokoroProvider";
 
 describe("AI model allowlist & routing config", () => {
@@ -20,9 +21,36 @@ describe("AI model allowlist & routing config", () => {
     }
 
     assert.equal(validateAiModel("gpt-unknown").valid, false);
+    assert.equal(validateAiModel("gemini-flash").model, "gemini-2.5-flash");
+    assert.equal(validateAiModel("gemini-pro").model, "gemini-2.5-pro");
     assert.equal(getAiModelConfig("gemini-2.5-flash").provider, "gemini");
     assert.equal(getAiModelConfig("gemini-2.5-flash").webSearch, true);
     assert.equal(getAiModelConfig("openrouter/free").provider, "openrouter");
+  });
+
+  it("selects the newest non-deprecated Gemini flash and pro models while skipping specialized variants", () => {
+    const sampleModels = [
+      { name: "models/gemini-2.0-flash", supportedGenerationMethods: ["generateContent"] },
+      { name: "models/gemini-2.5-flash-tts", supportedGenerationMethods: ["generateContent"] },
+      { name: "models/gemini-2.5-flash-image", supportedGenerationMethods: ["generateContent"] },
+      { name: "models/gemini-3-flash-lite", supportedGenerationMethods: ["generateContent"] },
+      { name: "models/gemini-3-flash-preview", supportedGenerationMethods: ["generateContent"] },
+      { name: "models/gemini-2.5-pro", supportedGenerationMethods: ["generateContent"] },
+      { name: "models/gemini-3.1-pro-preview", supportedGenerationMethods: ["generateContent"] },
+      {
+        name: "models/gemini-9-flash",
+        description: "Deprecated model",
+        supportedGenerationMethods: ["generateContent"],
+      },
+    ];
+
+    assert.equal(selectBestGeminiModel(sampleModels, "flash"), "gemini-3-flash-preview");
+    assert.equal(selectBestGeminiModel(sampleModels, "pro"), "gemini-3.1-pro-preview");
+
+    const liteOnly = [
+      { name: "models/gemini-2.5-flash-lite", supportedGenerationMethods: ["generateContent"] },
+    ];
+    assert.equal(selectBestGeminiModel(liteOnly, "flash"), "gemini-2.5-flash-lite");
   });
 
   it("classifies quota, rate limit, auth, and unavailable HTTP errors into AIProviderError", () => {
