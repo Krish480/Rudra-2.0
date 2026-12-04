@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { motion, AnimatePresence } from "motion/react";
+import { AlertCircle, ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
 import AuthShell from "@frontend/components/auth/AuthShell";
 import GoogleAuthButton from "@frontend/components/auth/GoogleAuthButton";
 import PasswordField from "@frontend/components/auth/PasswordField";
@@ -20,7 +22,7 @@ function getPasswordStrength(password) {
   if (score <= 2) return { score: 1, label: "Weak", color: "bg-red-500" };
   if (score === 3) return { score: 2, label: "Fair", color: "bg-amber-500" };
   if (score === 4) return { score: 3, label: "Good", color: "bg-emerald-500" };
-  return { score: 4, label: "Strong", color: "bg-green-400" };
+  return { score: 4, label: "Strong", color: "bg-emerald-400" };
 }
 
 export default function RegisterView() {
@@ -94,7 +96,7 @@ export default function RegisterView() {
       const data = await res.json().catch(() => ({}));
 
       if (res.ok) {
-        setSuccessMessage("Account created! Signing you in...");
+        setSuccessMessage("Account created. Signing you in...");
 
         const loginRes = await fetch("/api/auth/login", {
           method: "POST",
@@ -120,21 +122,35 @@ export default function RegisterView() {
   };
 
   return (
-    <AuthShell title="CREATE ACCOUNT" subtitle="Join Rudra AI Assistant">
-      {errorMessage && (
-        <div
-          role="alert"
-          className="mb-4 p-3.5 rounded-xl border border-red-500/25 bg-red-500/10 text-red-400 text-xs font-medium text-center animate-fade-in"
-        >
-          ⚠️ {errorMessage}
-        </div>
-      )}
+    <AuthShell title="Create your account" subtitle="Join Rudra AI workspace & personal memory">
+      <AnimatePresence mode="wait">
+        {errorMessage && (
+          <motion.div
+            key="reg-error"
+            role="alert"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            className="mb-4 p-3 rounded-xl border border-red-500/25 bg-red-500/10 text-red-400 text-xs font-medium flex items-start gap-2.5"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
+            <span>{errorMessage}</span>
+          </motion.div>
+        )}
 
-      {successMessage && (
-        <div className="mb-4 p-3.5 rounded-xl border border-green-500/25 bg-green-500/10 text-green-400 text-xs font-medium text-center animate-fade-in">
-          ✅ {successMessage}
-        </div>
-      )}
+        {successMessage && (
+          <motion.div
+            key="reg-success"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            className="mb-4 p-3 rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-400 text-xs font-medium flex items-start gap-2.5"
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
+            <span>{successMessage}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <GoogleAuthButton
         label="Continue with Google"
@@ -146,12 +162,9 @@ export default function RegisterView() {
         }}
       />
 
-      {/* Divider */}
       <div className="relative my-5 flex items-center">
         <div className="flex-grow border-t border-[var(--border-color)]" />
-        <span className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-          or continue with email
-        </span>
+        <span className="px-3 text-xs text-[var(--text-muted)]">or register with email</span>
         <div className="flex-grow border-t border-[var(--border-color)]" />
       </div>
 
@@ -159,7 +172,7 @@ export default function RegisterView() {
         <div className="space-y-1.5">
           <label
             htmlFor="reg-username"
-            className="block text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase"
+            className="block text-xs font-medium text-[var(--text-secondary)]"
           >
             Username
           </label>
@@ -175,7 +188,7 @@ export default function RegisterView() {
               clearError();
             }}
             disabled={isLoading}
-            className={`neo-input w-full min-h-[46px] px-4 py-2.5 rounded-xl text-base sm:text-sm ${
+            className={`neo-input w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-base sm:text-sm ${
               errorField === "username" ? "!border-red-500/60" : ""
             }`}
           />
@@ -184,9 +197,9 @@ export default function RegisterView() {
         <div className="space-y-1.5">
           <label
             htmlFor="reg-email"
-            className="block text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase"
+            className="block text-xs font-medium text-[var(--text-secondary)]"
           >
-            Gmail / Email
+            Gmail or email address
           </label>
           <input
             id="reg-email"
@@ -199,7 +212,7 @@ export default function RegisterView() {
               clearError();
             }}
             disabled={isLoading}
-            className={`neo-input w-full min-h-[46px] px-4 py-2.5 rounded-xl text-base sm:text-sm ${
+            className={`neo-input w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-base sm:text-sm ${
               errorField === "email" ? "!border-red-500/60" : ""
             }`}
           />
@@ -220,7 +233,6 @@ export default function RegisterView() {
             hasError={errorField === "password"}
           />
 
-          {/* Strength meter */}
           {password.length > 0 && (
             <div className="space-y-1 pt-0.5">
               <div className="grid grid-cols-4 gap-1.5">
@@ -233,7 +245,7 @@ export default function RegisterView() {
                   />
                 ))}
               </div>
-              <div className="flex justify-between text-[10px] text-[var(--text-muted)]">
+              <div className="flex justify-between text-[11px] text-[var(--text-muted)] tabular-nums">
                 <span>Password strength: {strength.label}</span>
                 <span>Min 8 chars</span>
               </div>
@@ -243,7 +255,7 @@ export default function RegisterView() {
 
         <PasswordField
           id="reg-confirm"
-          label="Confirm Password"
+          label="Confirm password"
           placeholder="Retype your password"
           value={confirmPassword}
           onChange={(e) => {
@@ -255,30 +267,31 @@ export default function RegisterView() {
           hasError={errorField === "confirm"}
         />
 
-        <button
+        <motion.button
           type="submit"
+          whileTap={{ scale: 0.99 }}
           disabled={isLoading}
-          className="neo-btn w-full min-h-[46px] py-3 mt-2 rounded-xl font-bold text-sm tracking-wider text-white flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+          className="neo-btn w-full min-h-[44px] py-2.5 mt-2 rounded-xl font-semibold text-sm text-white flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
         >
           {isLoading ? (
             <>
-              <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-              </svg>
-              <span>CREATING ACCOUNT...</span>
+              <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.75} />
+              <span>Creating account...</span>
             </>
           ) : (
-            <span>REGISTER ACCOUNT</span>
+            <>
+              <span>Create account</span>
+              <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
+            </>
           )}
-        </button>
+        </motion.button>
       </form>
 
       <div className="mt-5 text-center text-xs text-[var(--text-muted)]">
         Already have an account?{" "}
         <Link
           href="/login"
-          className="text-[var(--accent-color)] font-semibold hover:underline"
+          className="text-[var(--accent-color)] font-medium hover:underline"
         >
           Sign in here
         </Link>

@@ -3,7 +3,22 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
+import { motion, AnimatePresence } from "motion/react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  AudioLines,
+  Check,
+  ChevronRight,
+  Cpu,
+  Loader2,
+  Palette,
+  Play,
+  SlidersHorizontal,
+  Sparkles,
+  Square,
+  User,
+} from "lucide-react";
 import VoicePreviewVisualizer from "@frontend/components/settings/VoicePreviewVisualizer";
 import UserAvatar from "@frontend/components/auth/UserAvatar";
 import { useTheme } from "@frontend/lib/theme";
@@ -18,6 +33,15 @@ import {
 const PREVIEW_SAMPLE_TEXT =
   "Namaste! I am Rudra, your personal AI assistant. How can we build together today?";
 
+const SPRING_TRANSITION = { type: "spring", stiffness: 420, damping: 32 };
+
+function formatDuration(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
+}
+
 export default function SettingsView() {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
@@ -31,6 +55,8 @@ export default function SettingsView() {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [previewError, setPreviewError] = useState("");
+  const [previewProgress, setPreviewProgress] = useState(0);
+  const [previewDurationLabel, setPreviewDurationLabel] = useState("");
   const [analyserNode, setAnalyserNode] = useState(null);
 
   const audioRef = useRef(null);
@@ -49,6 +75,8 @@ export default function SettingsView() {
     if (audioRef.current) {
       audioRef.current.onended = null;
       audioRef.current.onerror = null;
+      audioRef.current.ontimeupdate = null;
+      audioRef.current.onloadedmetadata = null;
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
     }
@@ -60,6 +88,8 @@ export default function SettingsView() {
       setPreviewLoading(false);
       setPreviewPlaying(false);
       setPreviewVoiceId(null);
+      setPreviewProgress(0);
+      setPreviewDurationLabel("");
     }
   }, []);
 
@@ -122,8 +152,8 @@ export default function SettingsView() {
     }
     if (!analyserRef.current) {
       const analyser = audioCtxRef.current.createAnalyser();
-      analyser.fftSize = 128;
-      analyser.smoothingTimeConstant = 0.8;
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.82;
       analyserRef.current = analyser;
     }
     if (!sourceNodeRef.current) {
@@ -146,7 +176,6 @@ export default function SettingsView() {
   const handlePreviewVoice = async (e, voice) => {
     e.stopPropagation();
 
-    // Toggle off if clicking Stop on the active preview
     if (previewVoiceId === voice.id && (previewPlaying || previewLoading)) {
       stopPreview();
       return;
@@ -156,13 +185,14 @@ export default function SettingsView() {
     setPreviewError("");
     setPreviewVoiceId(voice.id);
     setPreviewLoading(true);
+    setPreviewProgress(0);
+    setPreviewDurationLabel("");
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
     try {
-      const previewProvider =
-        voice.id === "default" ? selectedTtsProvider : voice.provider;
+      const previewProvider = voice.id === "default" ? selectedTtsProvider : voice.provider;
 
       const res = await fetch("/api/voice", {
         method: "POST",
@@ -196,24 +226,29 @@ export default function SettingsView() {
       setAnalyserNode(analyser);
 
       audio.src = url;
+      audio.onloadedmetadata = () => {
+        if (!isMountedRef.current) return;
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          setPreviewDurationLabel(`0:00 / ${formatDuration(audio.duration)}`);
+        }
+      };
+      audio.ontimeupdate = () => {
+        if (!isMountedRef.current) return;
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          setPreviewProgress(audio.currentTime / audio.duration);
+          setPreviewDurationLabel(
+            `${formatDuration(audio.currentTime)} / ${formatDuration(audio.duration)}`
+          );
+        }
+      };
       audio.onended = () => {
         if (!isMountedRef.current) return;
-        setPreviewPlaying(false);
-        setPreviewVoiceId(null);
-        if (objectUrlRef.current === url) {
-          URL.revokeObjectURL(url);
-          objectUrlRef.current = null;
-        }
+        stopPreview();
       };
       audio.onerror = () => {
         if (!isMountedRef.current) return;
-        setPreviewPlaying(false);
-        setPreviewVoiceId(null);
-        setPreviewError("Could not play generated preview audio.");
-        if (objectUrlRef.current === url) {
-          URL.revokeObjectURL(url);
-          objectUrlRef.current = null;
-        }
+        setPreviewError("Audio playback failed for this voice preview.");
+        stopPreview();
       };
 
       await audio.play();
@@ -222,229 +257,309 @@ export default function SettingsView() {
         setPreviewPlaying(true);
       }
     } catch (err) {
-      if (err.name === "AbortError") return;
+      if (err?.name === "AbortError") return;
       if (isMountedRef.current) {
+        setPreviewError(err?.message || "Could not preview this voice.");
         setPreviewLoading(false);
         setPreviewPlaying(false);
         setPreviewVoiceId(null);
-        setPreviewError(err.message || "Voice preview failed.");
       }
     }
   };
 
+  const activeStageVoice =
+    VOICE_OPTIONS.find((v) => v.id === (previewVoiceId || selectedVoice)) || VOICE_OPTIONS[0];
+  const activeStageProvider =
+    TTS_PROVIDER_OPTIONS.find((p) => p.id === selectedTtsProvider) || TTS_PROVIDER_OPTIONS[0];
+
+  const activeModelOption =
+    AI_MODEL_OPTIONS.find((m) => m.id === selectedModel) || AI_MODEL_OPTIONS[0];
+
   if (!authChecked) {
     return (
-      <div className="h-[100dvh] w-full flex items-center justify-center futuristic-bg bg-[var(--bg-main)]">
-        <div className="flex flex-col items-center gap-3 select-none">
-          <svg className="animate-spin h-8 w-8 text-[var(--accent-color)]" fill="none" viewBox="0 0 24 24">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-          </svg>
-          <span className="text-xs font-semibold uppercase tracking-widest text-[var(--text-muted)]">
-            Loading Settings...
-          </span>
+      <div className="futuristic-bg min-h-[100dvh] w-full flex items-center justify-center p-6">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <Loader2 className="w-7 h-7 text-[var(--accent-color)] animate-spin" strokeWidth={1.75} />
+          <p className="text-xs text-[var(--text-muted)] font-medium">Loading studio settings...</p>
         </div>
       </div>
     );
   }
 
-  const activeVisualizerVoice =
-    VOICE_OPTIONS.find((v) => v.id === (previewVoiceId || selectedVoice)) || VOICE_OPTIONS[0];
-
   return (
-    <div className="h-[100dvh] w-full overflow-y-auto futuristic-bg bg-[var(--bg-main)] scrollbar-thin">
-      {/* Ambient background glow */}
-      <div className="fixed top-1/4 left-1/4 w-72 h-72 bg-orange-600/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="fixed bottom-1/4 right-1/4 w-80 h-80 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="futuristic-bg relative min-h-[100dvh] w-full overflow-y-auto pb-20">
+      {/* Subtle top ambient spotlight */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-0 h-[360px] bg-[radial-gradient(ellipse_60%_50%_at_50%_-10%,rgba(254,123,43,0.10),transparent_70%)]"
+      />
 
-      {/* Sticky Top Bar */}
-      <header className="sticky top-0 z-30 h-14 border-b border-[var(--border-color)] backdrop-blur-md bg-[var(--bg-header)]">
-        <div className="max-w-3xl mx-auto h-full px-4 flex items-center justify-between gap-3">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]/70 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-color)]/45 transition-colors min-h-[38px]"
-          >
-            <span>←</span>
-            <span>Back to Chat</span>
-          </Link>
+      {/* Sticky Top Header */}
+      <header className="sticky top-0 z-30 h-14 px-4 sm:px-6 border-b border-[var(--border-color)] backdrop-blur-xl bg-[var(--bg-header)]">
+        <div className="max-w-5xl mx-auto h-full flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[var(--bg-card)]/70 border border-[var(--border-color)] hover:border-[var(--accent-color)]/50 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <span>Back to chat</span>
+            </Link>
 
-          <div className="flex items-center gap-2">
-            <div className="relative w-6 h-6">
-              <Image src="/Rudra logo.png" fill className="object-contain" alt="Rudra" />
-            </div>
-            <h1 className="text-sm sm:text-base font-bold tracking-wide text-[var(--text-primary)]">
-              Settings
-            </h1>
+            <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+              <span>Workspace</span>
+              <ChevronRight className="w-3.5 h-3.5 opacity-60" strokeWidth={1.75} />
+              <span className="font-medium text-[var(--text-primary)]">Settings</span>
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href="/profile"
+              className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-xl bg-[var(--bg-card)]/70 border border-[var(--border-color)] hover:border-[var(--accent-color)]/50 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+            >
+              {user ? (
+                <UserAvatar user={user} sizeClass="w-6 h-6 text-[10px]" roundedClass="rounded-full" />
+              ) : (
+                <User className="w-4 h-4" strokeWidth={1.75} />
+              )}
+              <span>Profile & Memory</span>
+            </Link>
           </div>
         </div>
       </header>
 
-      <main className="relative z-10 max-w-3xl mx-auto px-4 py-6 space-y-6 pb-[max(2rem,env(safe-area-inset-bottom))]">
-        {/* 1. Appearance (Theme) */}
-        <section className="glass-card rounded-2xl p-5 sm:p-6 border border-[var(--border-color)] bg-[var(--bg-card)]/40 space-y-4">
+      <main className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pt-8 space-y-8">
+        {/* Page Title & Quick Summary */}
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={SPRING_TRANSITION}
+          className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border-color)] pb-6"
+        >
           <div>
-            <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-              Appearance
-            </h2>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              Choose how Rudra 2.0 looks across your workspace.
+            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-color)] mb-1.5">
+              <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <span>Rudra Studio Preferences</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--text-primary)]">
+              Settings & Voice Studio
+            </h1>
+            <p className="text-sm text-[var(--text-muted)] mt-1">
+              Customize your workspace appearance, reasoning model routing, and neural voice synthesis.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            {/* Dark Mode Card */}
-            <button
-              type="button"
-              onClick={() => setTheme("dark")}
-              className={`text-left p-4 rounded-2xl border transition-colors cursor-pointer ${
-                theme === "dark"
-                  ? "border-[var(--accent-color)] bg-[var(--accent-color)]/10 shadow-[0_0_16px_var(--accent-glow)]"
-                  : "border-[var(--border-color)] bg-black/15 hover:border-[var(--accent-color)]/40"
-              }`}
-            >
-              <div className="rounded-xl p-3 mb-3 bg-[#090B10] border border-white/10 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="w-8 h-1.5 rounded-full bg-[#FE7B2B]" />
-                  <span className="w-2 h-2 rounded-full bg-white/30" />
-                </div>
-                <div className="w-3/4 h-2 rounded bg-white/15" />
-                <div className="w-1/2 h-2 rounded bg-white/10" />
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="text-sm font-bold text-[var(--text-primary)]">🌙 Dark Mode</div>
-                  <div className="text-[11px] text-[var(--text-muted)]">Obsidian &amp; warm amber</div>
-                </div>
-                {theme === "dark" && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[var(--accent-color)] text-white">
-                    Active
-                  </span>
-                )}
-              </div>
-            </button>
-
-            {/* Light Mode Card */}
-            <button
-              type="button"
-              onClick={() => setTheme("light")}
-              className={`text-left p-4 rounded-2xl border transition-colors cursor-pointer ${
-                theme === "light"
-                  ? "border-[var(--accent-color)] bg-[var(--accent-color)]/10 shadow-[0_0_16px_var(--accent-glow)]"
-                  : "border-[var(--border-color)] bg-black/15 hover:border-[var(--accent-color)]/40"
-              }`}
-            >
-              <div className="rounded-xl p-3 mb-3 bg-[#F8FAFC] border border-slate-200 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="w-8 h-1.5 rounded-full bg-[#E35D10]" />
-                  <span className="w-2 h-2 rounded-full bg-slate-300" />
-                </div>
-                <div className="w-3/4 h-2 rounded bg-slate-300" />
-                <div className="w-1/2 h-2 rounded bg-slate-200" />
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="text-sm font-bold text-[var(--text-primary)]">☀️ Light Mode</div>
-                  <div className="text-[11px] text-[var(--text-muted)]">Clean daylight slate</div>
-                </div>
-                {theme === "light" && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[var(--accent-color)] text-white">
-                    Active
-                  </span>
-                )}
-              </div>
-            </button>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="px-3 py-1.5 rounded-xl bg-[var(--bg-surface)]/80 border border-[var(--border-color)] text-[var(--text-secondary)]">
+              Model: <span className="font-medium text-[var(--text-primary)]">{activeModelOption.label}</span>
+            </div>
+            <div className="px-3 py-1.5 rounded-xl bg-[var(--bg-surface)]/80 border border-[var(--border-color)] text-[var(--text-secondary)]">
+              Voice: <span className="font-medium text-[var(--text-primary)]">{activeStageVoice.label}</span>
+            </div>
           </div>
-        </section>
+        </motion.div>
 
-        {/* 2. AI Model Selection */}
-        <section className="glass-card rounded-2xl p-5 sm:p-6 border border-[var(--border-color)] bg-[var(--bg-card)]/40 space-y-4">
-          <div>
-            <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-              AI Model Selection
-            </h2>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              Select the OpenRouter model used for streaming chat and Presence responses.
-            </p>
-          </div>
+        {/* Top Row: Appearance & Intelligence Routing */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Appearance Section */}
+          <section className="lg:col-span-5 rounded-2xl p-5 sm:p-6 bg-[var(--bg-surface)]/80 backdrop-blur-xl border border-[var(--border-color)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold tracking-tight text-[var(--text-primary)] flex items-center gap-2">
+                  <Palette className="w-4 h-4 text-[var(--accent-color)]" strokeWidth={1.75} />
+                  <span>Appearance</span>
+                </h2>
+                <p className="text-xs text-[var(--text-muted)] mt-1">
+                  Instant theme switch across chat, presence orb, and studio.
+                </p>
+              </div>
+            </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {AI_MODEL_OPTIONS.map((model) => {
-              const isSelected = selectedModel === model.id;
-              return (
-                <button
-                  key={model.id}
-                  type="button"
-                  onClick={() => updateAiSettings({ selectedModel: model.id })}
-                  className={`text-left p-4 rounded-2xl border transition-colors cursor-pointer flex flex-col justify-between gap-2 ${
-                    isSelected
-                      ? "border-[var(--accent-color)] bg-[var(--accent-color)]/10"
-                      : "border-[var(--border-color)] bg-black/15 hover:border-[var(--accent-color)]/40"
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2 w-full">
-                    <span className="text-sm font-bold text-[var(--text-primary)]">
-                      {model.label}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase shrink-0 ${
-                        isSelected
-                          ? "bg-[var(--accent-color)] text-white"
-                          : "bg-white/[0.06] text-[var(--text-muted)]"
-                      }`}
-                    >
-                      {model.tag}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                    {model.description}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* 3. Voice & Audio Studio (with Live Graphic Preview) */}
-        <section className="glass-card rounded-2xl p-5 sm:p-6 border border-[var(--border-color)] bg-[var(--bg-card)]/40 space-y-5">
-          <div>
-            <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-              Voice &amp; Audio Studio
-            </h2>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              Preview voices live before selecting your preferred assistant voice and synthesis engine.
-            </p>
-          </div>
-
-          {/* Live Graphic Audio Visualizer */}
-          <VoicePreviewVisualizer
-            voiceName={activeVisualizerVoice.label}
-            providerLabel={activeVisualizerVoice.providerLabel}
-            isPlaying={previewPlaying}
-            isLoading={previewLoading}
-            analyserNode={analyserNode}
-            onStop={stopPreview}
-          />
-
-          {previewError && (
-            <div className="p-3 rounded-xl border border-red-500/25 bg-red-500/10 text-red-400 text-xs flex items-center justify-between gap-2">
-              <span>⚠️ {previewError}</span>
-              <button
+            <div className="grid grid-cols-2 gap-3">
+              {/* Obsidian Dark Preview Card */}
+              <motion.button
                 type="button"
-                onClick={() => setPreviewError("")}
-                className="font-bold opacity-75 hover:opacity-100 cursor-pointer"
-                aria-label="Dismiss preview error"
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.98 }}
+                transition={SPRING_TRANSITION}
+                onClick={() => setTheme("dark")}
+                className={`relative text-left p-3 rounded-xl border transition-colors cursor-pointer ${
+                  theme === "dark"
+                    ? "border-[var(--accent-color)] bg-[var(--accent-color)]/[0.06]"
+                    : "border-[var(--border-color)] bg-[var(--bg-card)]/40 hover:border-white/20"
+                }`}
               >
-                ✕
-              </button>
-            </div>
-          )}
+                {/* Mini App UI Preview */}
+                <div className="h-20 rounded-lg bg-[#090B10] border border-white/10 overflow-hidden flex mb-2.5">
+                  <div className="w-7 bg-[#0E1118] border-r border-white/[0.06] p-1.5 space-y-1.5">
+                    <div className="w-2 h-2 rounded-full bg-[#FE7B2B]" />
+                    <div className="h-1 w-full rounded bg-white/15" />
+                    <div className="h-1 w-3/4 rounded bg-white/10" />
+                  </div>
+                  <div className="flex-1 p-2 flex flex-col justify-between">
+                    <div className="space-y-1">
+                      <div className="h-2 w-2/3 rounded bg-white/10 ml-auto" />
+                      <div className="h-2 w-4/5 rounded bg-[#1A1F2C] border border-white/[0.06]" />
+                    </div>
+                    <div className="h-2.5 w-full rounded bg-[#141822] border border-white/[0.08]" />
+                  </div>
+                </div>
 
-          {/* TTS Provider Selector */}
-          <div className="space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-              TTS Provider Engine
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-medium text-[var(--text-primary)]">Obsidian Dark</span>
+                  {theme === "dark" && (
+                    <motion.span
+                      layoutId="activeThemeBadge"
+                      transition={SPRING_TRANSITION}
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--accent-color)]/15 text-[10px] font-medium text-[var(--accent-color)]"
+                    >
+                      <Check className="w-2.5 h-2.5" strokeWidth={2.25} />
+                      Active
+                    </motion.span>
+                  )}
+                </div>
+                <p className="text-[11px] text-[var(--text-muted)] mt-0.5">Deep contrast studio</p>
+              </motion.button>
+
+              {/* Daylight Glass Preview Card */}
+              <motion.button
+                type="button"
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.98 }}
+                transition={SPRING_TRANSITION}
+                onClick={() => setTheme("light")}
+                className={`relative text-left p-3 rounded-xl border transition-colors cursor-pointer ${
+                  theme === "light"
+                    ? "border-[var(--accent-color)] bg-[var(--accent-color)]/[0.06]"
+                    : "border-[var(--border-color)] bg-[var(--bg-card)]/40 hover:border-white/20"
+                }`}
+              >
+                {/* Mini App UI Preview */}
+                <div className="h-20 rounded-lg bg-[#F8FAFC] border border-slate-200 overflow-hidden flex mb-2.5">
+                  <div className="w-7 bg-[#F1F5F9] border-r border-slate-200 p-1.5 space-y-1.5">
+                    <div className="w-2 h-2 rounded-full bg-[#E35D10]" />
+                    <div className="h-1 w-full rounded bg-slate-300" />
+                    <div className="h-1 w-3/4 rounded bg-slate-200" />
+                  </div>
+                  <div className="flex-1 p-2 flex flex-col justify-between">
+                    <div className="space-y-1">
+                      <div className="h-2 w-2/3 rounded bg-[#E35D10]/20 ml-auto" />
+                      <div className="h-2 w-4/5 rounded bg-white border border-slate-200" />
+                    </div>
+                    <div className="h-2.5 w-full rounded bg-white border border-slate-200" />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-medium text-[var(--text-primary)]">Daylight Glass</span>
+                  {theme === "light" && (
+                    <motion.span
+                      layoutId="activeThemeBadge"
+                      transition={SPRING_TRANSITION}
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--accent-color)]/15 text-[10px] font-medium text-[var(--accent-color)]"
+                    >
+                      <Check className="w-2.5 h-2.5" strokeWidth={2.25} />
+                      Active
+                    </motion.span>
+                  )}
+                </div>
+                <p className="text-[11px] text-[var(--text-muted)] mt-0.5">Clean crisp daylight</p>
+              </motion.button>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          </section>
+
+          {/* Intelligence & Model Routing Section */}
+          <section className="lg:col-span-7 rounded-2xl p-5 sm:p-6 bg-[var(--bg-surface)]/80 backdrop-blur-xl border border-[var(--border-color)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold tracking-tight text-[var(--text-primary)] flex items-center gap-2">
+                  <Cpu className="w-4 h-4 text-[var(--accent-color)]" strokeWidth={1.75} />
+                  <span>Intelligence & Model Routing</span>
+                </h2>
+                <p className="text-xs text-[var(--text-muted)] mt-1">
+                  Select your preferred OpenRouter model preset for streaming replies.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.04] border border-[var(--border-color)] text-[11px] font-medium text-[var(--text-muted)] shrink-0">
+                <Sparkles className="w-3 h-3 text-[var(--accent-color)]" strokeWidth={1.75} />
+                <span>SSE Stream</span>
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {AI_MODEL_OPTIONS.map((model) => {
+                const isSelected = selectedModel === model.id;
+                return (
+                  <motion.button
+                    key={model.id}
+                    type="button"
+                    whileHover={{ y: -2 }}
+                    whileTap={{ scale: 0.99 }}
+                    transition={SPRING_TRANSITION}
+                    onClick={() => updateAiSettings({ selectedModel: model.id })}
+                    className={`relative text-left p-3.5 rounded-xl border transition-colors cursor-pointer flex flex-col justify-between gap-2.5 ${
+                      isSelected
+                        ? "border-[var(--accent-color)] bg-[var(--accent-color)]/[0.06]"
+                        : "border-[var(--border-color)] bg-[var(--bg-card)]/40 hover:border-white/20"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-medium text-[var(--text-primary)]">
+                          {model.label}
+                        </span>
+                        {isSelected ? (
+                          <motion.span
+                            layoutId="activeModelIndicator"
+                            transition={SPRING_TRANSITION}
+                            className="w-5 h-5 rounded-full bg-[var(--accent-color)] text-white flex items-center justify-center shrink-0"
+                          >
+                            <Check className="w-3 h-3" strokeWidth={2.25} />
+                          </motion.span>
+                        ) : (
+                          <span className="w-5 h-5 rounded-full border border-[var(--border-color)] shrink-0" />
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                        <span className="px-2 py-0.5 rounded-md bg-white/[0.05] border border-[var(--border-color)] text-[11px] font-medium text-[var(--accent-color)]">
+                          {model.badge}
+                        </span>
+                        <span className="text-[11px] text-[var(--text-muted)]">{model.provider}</span>
+                      </div>
+
+                      <p className="text-xs text-[var(--text-muted)] mt-2 leading-relaxed">
+                        {model.description}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-[var(--border-color)] text-[11px] text-[var(--text-muted)] tabular-nums">
+                      <span>{model.latency}</span>
+                      <span>{model.contextWindow}</span>
+                    </div>
+                  </motion.button>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+
+        {/* Full-Width Voice & Synthesis Studio */}
+        <section className="rounded-2xl p-5 sm:p-6 bg-[var(--bg-surface)]/80 backdrop-blur-xl border border-[var(--border-color)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] space-y-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-base font-semibold tracking-tight text-[var(--text-primary)] flex items-center gap-2">
+                <AudioLines className="w-4 h-4 text-[var(--accent-color)]" strokeWidth={1.75} />
+                <span>Voice & Synthesis Studio</span>
+              </h2>
+              <p className="text-xs text-[var(--text-muted)] mt-1">
+                Audition neural voice presets live on the spectrum stage before selecting one.
+              </p>
+            </div>
+
+            {/* TTS Engine Segmented Control */}
+            <div className="inline-flex flex-wrap p-1 rounded-xl bg-[var(--bg-card)]/70 border border-[var(--border-color)] gap-1">
               {TTS_PROVIDER_OPTIONS.map((prov) => {
                 const isSelected = selectedTtsProvider === prov.id;
                 return (
@@ -452,137 +567,166 @@ export default function SettingsView() {
                     key={prov.id}
                     type="button"
                     onClick={() => updateAiSettings({ selectedTtsProvider: prov.id })}
-                    className={`text-left p-3 rounded-xl border transition-colors cursor-pointer ${
+                    className={`relative px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                       isSelected
-                        ? "border-[var(--accent-color)] bg-[var(--accent-color)]/10"
-                        : "border-[var(--border-color)] bg-black/15 hover:border-[var(--accent-color)]/40"
+                        ? "text-[var(--text-primary)]"
+                        : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                     }`}
                   >
-                    <div className="text-xs font-bold text-[var(--text-primary)]">{prov.label}</div>
-                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
-                      {prov.description}
-                    </div>
+                    {isSelected && (
+                      <motion.span
+                        layoutId="activeProviderPill"
+                        transition={SPRING_TRANSITION}
+                        className="absolute inset-0 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-color)] shadow-sm"
+                      />
+                    )}
+                    <span className="relative z-10">{prov.label}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Voice Cards with Listen Preview */}
-          <div className="space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-              Available Voices
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {VOICE_OPTIONS.map((voice) => {
-                const isSelected = selectedVoice === voice.id;
-                const isThisLoading = previewLoading && previewVoiceId === voice.id;
-                const isThisPlaying = previewPlaying && previewVoiceId === voice.id;
+          {/* Live 60fps Canvas Visualizer Stage */}
+          <VoicePreviewVisualizer
+            voiceName={activeStageVoice.label}
+            providerLabel={
+              previewVoiceId
+                ? activeStageVoice.engineLabel
+                : activeStageProvider.engineLabel
+            }
+            isPlaying={previewPlaying}
+            isLoading={previewLoading}
+            analyserNode={analyserNode}
+            progress={previewProgress}
+            durationLabel={previewDurationLabel}
+            onStop={stopPreview}
+          />
 
-                return (
-                  <div
-                    key={voice.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => handleSelectVoice(voice)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        handleSelectVoice(voice);
-                      }
-                    }}
-                    className={`p-3.5 rounded-2xl border transition-colors cursor-pointer flex items-center justify-between gap-3 ${
-                      isSelected
-                        ? "border-[var(--accent-color)] bg-[var(--accent-color)]/10"
-                        : "border-[var(--border-color)] bg-black/15 hover:border-[var(--accent-color)]/40"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      {/* Radio indicator */}
+          <AnimatePresence>
+            {previewError && (
+              <motion.div
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                role="alert"
+                className="p-3 rounded-xl border border-red-500/25 bg-red-500/10 text-red-400 text-xs font-medium flex items-center gap-2"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                <span>{previewError}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Voice Presets Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {VOICE_OPTIONS.map((voice) => {
+              const isSelected = selectedVoice === voice.id;
+              const isThisPreview = previewVoiceId === voice.id;
+              const isThisPlaying = isThisPreview && previewPlaying;
+              const isThisLoading = isThisPreview && previewLoading;
+
+              return (
+                <motion.div
+                  key={voice.id}
+                  whileHover={{ y: -2 }}
+                  transition={SPRING_TRANSITION}
+                  className={`rounded-xl p-4 border transition-colors flex flex-col justify-between gap-3.5 ${
+                    isSelected
+                      ? "border-[var(--accent-color)] bg-[var(--accent-color)]/[0.06]"
+                      : "border-[var(--border-color)] bg-[var(--bg-card)]/40 hover:border-white/20"
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-medium text-[var(--text-primary)] truncate">
+                          {voice.label}
+                        </h3>
+                        <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                          {voice.tone} · {voice.accent}
+                        </p>
+                      </div>
                       <span
-                        className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
-                          isSelected
-                            ? "border-[var(--accent-color)]"
-                            : "border-[var(--text-muted)]/50"
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-medium border shrink-0 ${
+                          voice.provider === "elevenlabs"
+                            ? "bg-orange-500/10 border-orange-500/25 text-orange-400"
+                            : "bg-cyan-500/10 border-cyan-500/25 text-cyan-300"
                         }`}
                       >
-                        {isSelected && (
-                          <span className="w-2 h-2 rounded-full bg-[var(--accent-color)]" />
-                        )}
+                        {voice.engineLabel}
                       </span>
-
-                      <div className="min-w-0">
-                        <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] truncate">
-                          {voice.label}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                          <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[10px] font-semibold text-[var(--text-secondary)]">
-                            {voice.style}
-                          </span>
-                          <span className="text-[10px] font-semibold text-cyan-400">
-                            {voice.providerLabel}
-                          </span>
-                        </div>
-                      </div>
                     </div>
 
-                    <button
+                    <p className="text-xs text-[var(--text-muted)] mt-2.5 leading-relaxed">
+                      {voice.description}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-color)]">
+                    <motion.button
                       type="button"
+                      whileTap={{ scale: 0.96 }}
                       onClick={(e) => handlePreviewVoice(e, voice)}
-                      disabled={isThisLoading}
-                      className={`min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
-                        isThisPlaying
-                          ? "bg-red-500/20 border border-red-500/40 text-red-300"
-                          : "border border-[var(--border-color)] bg-white/[0.05] text-[var(--text-primary)] hover:border-[var(--accent-color)]/50 hover:text-[var(--accent-color)]"
+                      className={`flex-1 min-h-[36px] px-3 rounded-lg border text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                        isThisPlaying || isThisLoading
+                          ? "border-cyan-400/50 bg-cyan-500/15 text-cyan-300"
+                          : "border-[var(--border-color)] bg-[var(--bg-surface)]/70 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-white/25"
                       }`}
                     >
                       {isThisLoading ? (
                         <>
-                          <svg className="animate-spin h-3.5 w-3.5 text-[var(--accent-color)]" fill="none" viewBox="0 0 24 24">
-                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                          </svg>
-                          <span>Loading</span>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
+                          <span>Loading...</span>
                         </>
                       ) : isThisPlaying ? (
                         <>
-                          <span>■</span>
+                          <span className="inline-flex items-end gap-0.5 h-3 mr-0.5" aria-hidden="true">
+                            <motion.span
+                              animate={{ height: ["35%", "100%", "45%"] }}
+                              transition={{ repeat: Infinity, duration: 0.6 }}
+                              className="w-0.5 rounded-full bg-cyan-300"
+                            />
+                            <motion.span
+                              animate={{ height: ["80%", "30%", "95%"] }}
+                              transition={{ repeat: Infinity, duration: 0.5 }}
+                              className="w-0.5 rounded-full bg-cyan-300"
+                            />
+                            <motion.span
+                              animate={{ height: ["40%", "90%", "35%"] }}
+                              transition={{ repeat: Infinity, duration: 0.7 }}
+                              className="w-0.5 rounded-full bg-cyan-300"
+                            />
+                          </span>
+                          <Square className="w-2.5 h-2.5 fill-current" strokeWidth={1.75} />
                           <span>Stop</span>
                         </>
                       ) : (
                         <>
-                          <span>▶</span>
+                          <Play className="w-3.5 h-3.5" strokeWidth={1.75} />
                           <span>Preview</span>
                         </>
                       )}
-                    </button>
+                    </motion.button>
+
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.96 }}
+                      onClick={() => handleSelectVoice(voice)}
+                      className={`min-h-[36px] px-3 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                        isSelected
+                          ? "bg-[var(--accent-color)] text-white shadow-sm"
+                          : "border border-[var(--border-color)] bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-white/[0.04]"
+                      }`}
+                    >
+                      {isSelected && <Check className="w-3.5 h-3.5" strokeWidth={2} />}
+                      <span>{isSelected ? "Active" : "Use voice"}</span>
+                    </motion.button>
                   </div>
-                );
-              })}
-            </div>
+                </motion.div>
+              );
+            })}
           </div>
-        </section>
-
-        {/* 4. Account & Memory Link Card */}
-        <section className="glass-card rounded-2xl p-5 sm:p-6 border border-[var(--border-color)] bg-[var(--bg-card)]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <UserAvatar user={user} sizeClass="w-12 h-12 text-base" roundedClass="rounded-2xl" />
-            <div className="min-w-0">
-              <h2 className="text-sm font-bold text-[var(--text-primary)] truncate">
-                {user?.username || "Your Account"}
-              </h2>
-              <p className="text-xs text-[var(--text-muted)] truncate">
-                Manage Google Account linking and what Rudra remembers about you.
-              </p>
-            </div>
-          </div>
-
-          <Link
-            href="/profile"
-            className="neo-btn min-h-[42px] px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-white flex items-center justify-center shrink-0"
-          >
-            Profile &amp; Memories →
-          </Link>
         </section>
       </main>
     </div>

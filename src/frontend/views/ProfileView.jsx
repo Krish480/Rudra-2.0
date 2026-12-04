@@ -3,8 +3,27 @@
 import { Suspense, useState, useEffect, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
-import AiVoiceSettings from "@frontend/components/settings/AiVoiceSettings";
+import { motion, AnimatePresence } from "motion/react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  Brain,
+  CalendarDays,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  Loader2,
+  LogOut,
+  Mail,
+  MessageSquare,
+  Pencil,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  Unlink,
+  X,
+} from "lucide-react";
 import GoogleAuthButton from "@frontend/components/auth/GoogleAuthButton";
 import UserAvatar from "@frontend/components/auth/UserAvatar";
 
@@ -12,6 +31,33 @@ const PROFILE_QUERY_MESSAGES = {
   google_already_linked: "That Google account is already linked to another Rudra account.",
   google_link_failed: "Could not link your Google account. Please try again.",
 };
+
+const SPRING_TRANSITION = { type: "spring", stiffness: 420, damping: 32 };
+
+const MEMORY_TYPE_STYLES = {
+  name: "bg-orange-500/12 border-orange-500/25 text-orange-400",
+  goal: "bg-emerald-500/12 border-emerald-500/25 text-emerald-400",
+  interest: "bg-cyan-500/12 border-cyan-500/25 text-cyan-300",
+  topic: "bg-indigo-500/12 border-indigo-500/25 text-indigo-300",
+  preference: "bg-amber-500/12 border-amber-500/25 text-amber-300",
+  fact: "bg-sky-500/12 border-sky-500/25 text-sky-300",
+};
+
+function getMemoryBadgeStyle(type) {
+  const key = String(type || "").toLowerCase().trim();
+  return MEMORY_TYPE_STYLES[key] || "bg-white/[0.06] border-[var(--border-color)] text-[var(--text-secondary)]";
+}
+
+function formatMemoryTimestamp(isoString) {
+  if (!isoString) return "";
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
 
 function ProfileContent() {
   const [user, setUser] = useState(null);
@@ -39,7 +85,7 @@ function ProfileContent() {
 
   useEffect(() => {
     if (searchParams.get("linked") === "google") {
-      setAccountMessage("Google account linked successfully!");
+      setAccountMessage("Google account linked successfully.");
     }
     const errParam = searchParams.get("error");
     if (errParam && PROFILE_QUERY_MESSAGES[errParam]) {
@@ -216,14 +262,11 @@ function ProfileContent() {
 
   if (loading) {
     return (
-      <div className="h-[100dvh] w-screen relative flex items-center justify-center futuristic-bg bg-[var(--bg-main)]">
-        <div className="flex flex-col items-center gap-4 select-none">
-          <svg className="animate-spin h-10 w-10 text-[var(--accent-color)]" fill="none" viewBox="0 0 24 24">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-          </svg>
-          <p className="text-sm font-semibold tracking-widest text-[var(--text-muted)] uppercase animate-pulse">
-            Loading Dashboard...
+      <div className="futuristic-bg min-h-[100dvh] w-full flex items-center justify-center p-6">
+        <div className="flex flex-col items-center gap-3 select-none">
+          <Loader2 className="w-7 h-7 text-[var(--accent-color)] animate-spin" strokeWidth={1.75} />
+          <p className="text-xs font-medium text-[var(--text-muted)]">
+            Loading profile & memory vault...
           </p>
         </div>
       </div>
@@ -232,377 +275,510 @@ function ProfileContent() {
 
   if (error || !user) {
     return (
-      <div className="h-[100dvh] w-screen relative flex flex-col items-center justify-center futuristic-bg bg-[var(--bg-main)] text-center p-6">
-        <div className="glass-card max-w-md w-full p-8 rounded-3xl border border-red-500/20 bg-red-500/5">
-          <div className="text-4xl mb-4">⚠️</div>
-          <h3 className="text-xl font-bold text-red-400 mb-2">Profile Error</h3>
-          <p className="text-xs text-[var(--text-muted)] leading-relaxed mb-6">
-            {error || "We could not find your user details in the system database."}
-          </p>
-          <Link href="/" className="neo-btn px-6 py-3 rounded-xl text-xs font-semibold uppercase tracking-wider block text-center">
-            Back to Chat
+      <div className="futuristic-bg min-h-[100dvh] w-full flex flex-col items-center justify-center text-center p-6">
+        <div className="max-w-md w-full p-7 rounded-2xl border border-red-500/25 bg-[var(--bg-surface)]/85 backdrop-blur-xl shadow-2xl space-y-4">
+          <div className="w-11 h-11 rounded-2xl bg-red-500/10 border border-red-500/25 text-red-400 flex items-center justify-center mx-auto">
+            <AlertCircle className="w-5 h-5" strokeWidth={1.75} />
+          </div>
+          <div>
+            <h1 className="text-lg font-semibold text-[var(--text-primary)]">Profile unavailable</h1>
+            <p className="text-xs text-[var(--text-muted)] leading-relaxed mt-1">
+              {error || "We could not find your user details in the system database."}
+            </p>
+          </div>
+          <Link
+            href="/"
+            className="neo-btn px-5 py-2.5 rounded-xl text-xs font-semibold text-white inline-flex items-center justify-center gap-2"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.75} />
+            <span>Back to chat</span>
           </Link>
         </div>
       </div>
     );
   }
 
-  const formattedDate = new Date(user.joinedAt).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+  const formattedDate = user.joinedAt
+    ? new Date(user.joinedAt).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      })
+    : "Recently";
 
-  const providerLabel =
+  const authLabel =
     user.authProvider === "both"
-      ? "Email + Google"
+      ? "Google & Password"
       : user.authProvider === "google"
-      ? "Google Account"
+      ? "Google OAuth"
       : "Email & Password";
 
   return (
-    <div className="h-[100dvh] w-full overflow-y-auto futuristic-bg bg-[var(--bg-main)] scrollbar-thin">
-      {/* Shifting radial lighting elements */}
-      <div className="fixed top-1/4 left-1/4 w-80 h-80 bg-orange-600/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="fixed bottom-1/4 right-1/4 w-96 h-96 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="futuristic-bg relative min-h-[100dvh] w-full overflow-y-auto pb-20">
+      {/* Subtle top ambient spotlight */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-0 h-[360px] bg-[radial-gradient(ellipse_60%_50%_at_50%_-10%,rgba(254,123,43,0.10),transparent_70%)]"
+      />
 
-      <div className="relative z-10 max-w-4xl mx-auto px-4 py-6 sm:px-6 sm:py-8 space-y-6 pb-[max(2rem,env(safe-area-inset-bottom))]">
-        {/* Top Navigation Bar */}
-        <div className="flex justify-between items-center">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)]/60 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--accent-color)]/40 transition-all cursor-pointer min-h-[40px]"
-          >
-            <span>←</span> Back to Chat
-          </Link>
-          <div className="flex items-center gap-2.5">
-            <div className="relative w-7 h-7 drop-shadow-[0_0_8px_var(--accent-glow)]">
-              <Image src="/Rudra logo.png" fill className="object-contain" alt="Rudra" />
-            </div>
-            <span className="text-xs font-bold uppercase tracking-widest text-[var(--text-secondary)]">
-              Rudra Profile
-            </span>
+      {/* Sticky Frosted Header */}
+      <header className="sticky top-0 z-30 h-14 px-4 sm:px-6 border-b border-[var(--border-color)] backdrop-blur-xl bg-[var(--bg-header)]">
+        <div className="max-w-4xl mx-auto h-full flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[var(--bg-card)]/70 border border-[var(--border-color)] hover:border-[var(--accent-color)]/50 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <span>Back to chat</span>
+            </Link>
+
+            <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+              <span>Workspace</span>
+              <ChevronRight className="w-3.5 h-3.5 opacity-60" strokeWidth={1.75} />
+              <span className="font-medium text-[var(--text-primary)]">Profile & Memory</span>
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href="/settings"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--bg-card)]/70 border border-[var(--border-color)] hover:border-[var(--accent-color)]/50 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+            >
+              <Settings className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <span>Settings</span>
+            </Link>
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={isLoggingOut}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-red-500/20 bg-red-500/10 text-xs font-medium text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <LogOut className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <span className="hidden sm:inline">{isLoggingOut ? "Signing out..." : "Sign out"}</span>
+            </button>
           </div>
         </div>
+      </header>
 
-        {/* Hero Summary Card */}
-        <div className="glass-card rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] bg-[var(--bg-card)]/50 backdrop-blur-xl flex flex-col sm:flex-row items-center justify-between gap-5 select-none">
-          <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left min-w-0">
-            <UserAvatar user={user} sizeClass="w-20 h-20 text-3xl" roundedClass="rounded-2xl" />
-            <div className="min-w-0">
-              <h2 className="text-2xl sm:text-3xl font-black bg-gradient-to-r from-[var(--text-primary)] to-[var(--text-secondary)] bg-clip-text text-transparent truncate">
-                {user.username}
-              </h2>
-              <p className="text-xs sm:text-sm text-[var(--accent-color)] font-semibold mt-0.5 truncate">
-                {user.email || "No email linked"}
-              </p>
-              <span className="inline-block mt-2 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[var(--accent-color)]/15 border border-[var(--accent-color)]/30 text-[var(--accent-color)]">
-                {providerLabel}
-              </span>
-            </div>
-          </div>
+      <main className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 pt-8 space-y-6">
+        {/* Editorial Identity Header */}
+        <motion.section
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={SPRING_TRANSITION}
+          className="rounded-2xl overflow-hidden bg-[var(--bg-surface)]/80 backdrop-blur-xl border border-[var(--border-color)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]"
+        >
+          {/* Ambient Mesh Banner */}
+          <div className="h-24 sm:h-28 w-full bg-[radial-gradient(ellipse_80%_90%_at_15%_20%,rgba(254,123,43,0.22),transparent_60%),radial-gradient(ellipse_70%_80%_at_85%_30%,rgba(34,211,238,0.14),transparent_60%)] border-b border-[var(--border-color)]" />
 
-          <div className="grid grid-cols-2 gap-3 w-full sm:w-auto shrink-0">
-            <div className="text-center px-4 py-3 rounded-2xl bg-black/15 border border-[var(--border-color)]">
-              <div className="text-2xl font-black text-[var(--accent-color)]">{user.totalConversations}</div>
-              <div className="text-[10px] font-bold text-[var(--text-muted)] uppercase mt-0.5">
-                Total Chats
-              </div>
-            </div>
-            <div className="text-center px-4 py-3 rounded-2xl bg-black/15 border border-[var(--border-color)]">
-              <div className="text-2xl font-black text-green-500">{memoriesLoading ? "…" : memories.length}</div>
-              <div className="text-[10px] font-bold text-[var(--text-muted)] uppercase mt-0.5">
-                Memories
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Account & Connected Accounts Grid (1 col mobile, 2 cols desktop) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Account Information */}
-          <div className="glass-card p-5 sm:p-6 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)]/40 space-y-4 select-none">
-            <div className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
-              Account Information
-            </div>
-
-            <div className="space-y-3 text-xs sm:text-sm">
-              <div className="flex justify-between gap-3">
-                <span className="text-[var(--text-muted)] shrink-0">Username</span>
-                <span className="font-semibold text-[var(--text-primary)] truncate">{user.username}</span>
-              </div>
-              <div className="flex justify-between gap-3">
-                <span className="text-[var(--text-muted)] shrink-0">Email</span>
-                <span className="font-semibold text-[var(--text-primary)] truncate">
-                  {user.email || "Not set"}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--text-muted)]">User ID</span>
-                <span className="font-mono text-[var(--text-secondary)]">#{user.id}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--text-muted)]">Joined Date</span>
-                <span className="font-semibold text-[var(--text-primary)]">{formattedDate}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Connected Accounts Card */}
-          <div className="glass-card p-5 sm:p-6 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)]/40 space-y-4 flex flex-col justify-between">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
-                  Connected Accounts
-                </h3>
-                <p className="text-xs text-[var(--text-muted)] mt-1">
-                  {user.googleLinked
-                    ? "Your Google account is linked for one-tap sign-in."
-                    : "Link Google to sign in with Gmail alongside your password."}
-                </p>
-              </div>
-              <span
-                className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${
-                  user.googleLinked
-                    ? "bg-green-500/15 border border-green-500/30 text-green-400"
-                    : "bg-white/5 border border-[var(--border-color)] text-[var(--text-muted)]"
-                }`}
-              >
-                {user.googleLinked ? "Connected" : "Not Linked"}
-              </span>
-            </div>
-
-            {accountMessage && (
-              <div className="p-3 rounded-xl border border-green-500/25 bg-green-500/10 text-green-400 text-xs">
-                ✅ {accountMessage}
-              </div>
-            )}
-
-            {accountError && (
-              <div className="p-3 rounded-xl border border-red-500/25 bg-red-500/10 text-red-400 text-xs flex items-center justify-between gap-2">
-                <span>⚠️ {accountError}</span>
-                <button
-                  onClick={() => setAccountError("")}
-                  className="font-bold opacity-70 hover:opacity-100 cursor-pointer"
-                  aria-label="Dismiss account error"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-
-            {user.googleLinked ? (
-              <div className="space-y-3 pt-1">
-                <div className="text-xs text-[var(--text-secondary)] truncate">
-                  Linked: <span className="font-semibold text-[var(--text-primary)]">{user.email || "Verified Google Account"}</span>
-                  {user.authProvider === "google" && (
-                    <p className="text-[11px] text-[var(--text-muted)] mt-1 whitespace-normal">
-                      Signed up with Google-only access. Set a local password before unlinking.
-                    </p>
+          <div className="px-5 sm:px-7 pb-6 -mt-10 sm:-mt-11">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div className="flex items-end gap-4 min-w-0">
+                <div className="relative shrink-0 rounded-full p-1 bg-[var(--bg-surface)] border border-[var(--border-color)] shadow-xl">
+                  <UserAvatar
+                    user={user}
+                    sizeClass="w-18 h-18 sm:w-20 sm:h-20 text-2xl"
+                    roundedClass="rounded-full"
+                  />
+                  {user.googleLinked && (
+                    <span
+                      title="Verified Google link"
+                      className="absolute bottom-1 right-1 w-4 h-4 rounded-full bg-emerald-500 border-2 border-[var(--bg-surface)]"
+                    />
                   )}
                 </div>
-                <button
+
+                <div className="min-w-0 pt-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--text-primary)] truncate">
+                      {user.username}
+                    </h1>
+                    {user.googleLinked && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-500/25 text-[11px] font-medium text-emerald-400">
+                        <ShieldCheck className="w-3 h-3" strokeWidth={1.75} />
+                        <span>Verified Gmail</span>
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1.5 text-xs text-[var(--text-muted)]">
+                    {user.email && (
+                      <span className="inline-flex items-center gap-1.5 truncate">
+                        <Mail className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                        <span className="truncate">{user.email}</span>
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1.5 tabular-nums">
+                      <CalendarDays className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                      <span>Member since {formattedDate}</span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Inline Stat Pills */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6 pt-5 border-t border-[var(--border-color)]">
+              <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[var(--bg-card)]/45 border border-[var(--border-color)]">
+                <div className="w-8 h-8 rounded-lg bg-orange-500/12 text-[var(--accent-color)] flex items-center justify-center shrink-0">
+                  <MessageSquare className="w-4 h-4" strokeWidth={1.75} />
+                </div>
+                <div>
+                  <div className="text-[11px] text-[var(--text-muted)]">Conversations</div>
+                  <div className="text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+                    {user.totalConversations ?? 0}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[var(--bg-card)]/45 border border-[var(--border-color)]">
+                <div className="w-8 h-8 rounded-lg bg-cyan-500/12 text-cyan-300 flex items-center justify-center shrink-0">
+                  <Brain className="w-4 h-4" strokeWidth={1.75} />
+                </div>
+                <div>
+                  <div className="text-[11px] text-[var(--text-muted)]">Stored memories</div>
+                  <div className="text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+                    {memoriesLoading ? "—" : memories.length}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[var(--bg-card)]/45 border border-[var(--border-color)]">
+                <div className="w-8 h-8 rounded-lg bg-indigo-500/12 text-indigo-300 flex items-center justify-center shrink-0">
+                  <Sparkles className="w-4 h-4" strokeWidth={1.75} />
+                </div>
+                <div>
+                  <div className="text-[11px] text-[var(--text-muted)]">Sign-in method</div>
+                  <div className="text-sm font-semibold text-[var(--text-primary)]">
+                    {authLabel}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </motion.section>
+
+        {/* Connected Accounts Row */}
+        <section className="rounded-2xl p-5 sm:p-6 bg-[var(--bg-surface)]/80 backdrop-blur-xl border border-[var(--border-color)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] space-y-4">
+          <div>
+            <h2 className="text-base font-semibold tracking-tight text-[var(--text-primary)]">
+              Connected accounts
+            </h2>
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
+              Manage external identity providers linked to your Rudra profile.
+            </p>
+          </div>
+
+          <AnimatePresence>
+            {accountMessage && (
+              <motion.div
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                className="p-3 rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-400 text-xs font-medium flex items-center gap-2"
+              >
+                <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                <span>{accountMessage}</span>
+              </motion.div>
+            )}
+            {accountError && (
+              <motion.div
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                role="alert"
+                className="p-3 rounded-xl border border-red-500/25 bg-red-500/10 text-red-400 text-xs font-medium flex items-center gap-2"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                <span>{accountError}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-[var(--bg-card)]/45 border border-[var(--border-color)]">
+            <div className="flex items-center gap-3.5 min-w-0">
+              {/* Official Google Multi-Color Mark */}
+              <div className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center shrink-0">
+                <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"
+                  />
+                </svg>
+              </div>
+
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium text-[var(--text-primary)]">Google Account</span>
+                  <span
+                    className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${
+                      user.googleLinked ? "text-emerald-400" : "text-[var(--text-muted)]"
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        user.googleLinked ? "bg-emerald-400" : "bg-zinc-500"
+                      }`}
+                    />
+                    {user.googleLinked ? "Connected" : "Not linked"}
+                  </span>
+                </div>
+                <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">
+                  {user.googleLinked
+                    ? user.email || "Google OAuth sign-in is active on this account."
+                    : "Link Gmail for fast one-tap sign-in alongside your username."}
+                </p>
+              </div>
+            </div>
+
+            <div className="shrink-0 sm:w-auto w-full">
+              {user.googleLinked ? (
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.97 }}
                   onClick={handleUnlinkGoogle}
                   disabled={isUnlinking}
-                  className="w-full min-h-[42px] px-4 py-2 rounded-xl border border-red-500/25 bg-red-500/10 text-red-400 text-xs font-semibold hover:bg-red-500/20 transition-colors cursor-pointer disabled:opacity-50"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-red-500/25 bg-red-500/10 text-xs font-medium text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  {isUnlinking ? "Unlinking..." : "Unlink Google Account"}
-                </button>
-              </div>
-            ) : (
-              <GoogleAuthButton
-                label="Link Google Account"
-                mode="link"
-                onError={(msg) => {
-                  setAccountMessage("");
-                  setAccountError(msg);
-                }}
-              />
-            )}
+                  {isUnlinking ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
+                  ) : (
+                    <Unlink className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  )}
+                  <span>{isUnlinking ? "Unlinking..." : "Unlink Google"}</span>
+                </motion.button>
+              ) : (
+                <GoogleAuthButton
+                  label="Link Google Account"
+                  mode="link"
+                  onError={(msg) => {
+                    setAccountMessage("");
+                    setAccountError(msg);
+                  }}
+                />
+              )}
+            </div>
           </div>
-        </div>
+        </section>
 
-        {/* AI & Voice Preferences */}
-        <AiVoiceSettings variant="panel" />
-
-        {/* Memory Management Card */}
-        <div className="glass-card p-5 sm:p-6 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)]/30 mb-8 space-y-4">
+        {/* What Rudra Remembers: Memory Vault */}
+        <section className="rounded-2xl p-5 sm:p-6 bg-[var(--bg-surface)]/80 backdrop-blur-xl border border-[var(--border-color)] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
-                What Rudra Remembers
-              </h3>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                Inspect, edit, or remove facts Rudra uses to personalize your responses.
+              <div className="flex items-center gap-2">
+                <Brain className="w-4 h-4 text-[var(--accent-color)]" strokeWidth={1.75} />
+                <h2 className="text-base font-semibold tracking-tight text-[var(--text-primary)]">
+                  What Rudra remembers
+                </h2>
+                <span className="px-2 py-0.5 rounded-full bg-[var(--bg-card)] border border-[var(--border-color)] text-[11px] font-medium text-[var(--text-secondary)] tabular-nums">
+                  {memories.length}
+                </span>
+              </div>
+              <p className="text-xs text-[var(--text-muted)] mt-1">
+                Facts, preferences, and goals learned across your conversations. Edit or delete any item at any time.
               </p>
             </div>
 
             {memories.length > 0 && (
-              confirmClearAll ? (
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-xs text-red-400 font-semibold">Clear all?</span>
+              <div className="shrink-0">
+                {confirmClearAll ? (
+                  <div className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={clearAllMemories}
+                      disabled={isClearingAll}
+                      className="px-3 py-1.5 rounded-xl bg-red-500/20 border border-red-500/40 text-xs font-medium text-red-300 hover:bg-red-500/30 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {isClearingAll ? "Clearing..." : "Confirm clear all"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClearAll(false)}
+                      disabled={isClearingAll}
+                      className="px-3 py-1.5 rounded-xl bg-white/[0.05] border border-[var(--border-color)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
                   <button
-                    onClick={clearAllMemories}
-                    disabled={isClearingAll}
-                    className="px-3 py-1.5 rounded-lg bg-red-500/20 border border-red-500/40 text-red-300 text-xs font-bold hover:bg-red-500/30 cursor-pointer disabled:opacity-50"
+                    type="button"
+                    onClick={() => setConfirmClearAll(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-red-500/20 bg-red-500/10 text-xs font-medium text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer"
                   >
-                    {isClearingAll ? "Clearing..." : "Confirm"}
+                    <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    <span>Clear all</span>
                   </button>
-                  <button
-                    onClick={() => setConfirmClearAll(false)}
-                    disabled={isClearingAll}
-                    className="px-3 py-1.5 rounded-lg border border-[var(--border-color)] text-[var(--text-muted)] text-xs font-semibold hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              ) : (
-                <button
-                  onClick={() => setConfirmClearAll(true)}
-                  className="px-3 py-1.5 rounded-xl border border-red-500/25 bg-red-500/10 text-red-400 text-xs font-semibold hover:bg-red-500/20 transition-colors cursor-pointer shrink-0 self-start sm:self-auto"
-                >
-                  Clear All Memories
-                </button>
-              )
+                )}
+              </div>
             )}
           </div>
 
-          {memoriesError && (
-            <div className="p-3 rounded-xl border border-red-500/20 bg-red-500/10 text-red-400 text-xs flex items-center justify-between gap-2">
-              <span>⚠️ {memoriesError}</span>
-              <button
-                onClick={() => setMemoriesError("")}
-                className="font-bold opacity-70 hover:opacity-100 cursor-pointer"
-                aria-label="Dismiss memory error"
+          <AnimatePresence>
+            {memoriesError && (
+              <motion.div
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                role="alert"
+                className="p-3 rounded-xl border border-red-500/25 bg-red-500/10 text-red-400 text-xs font-medium flex items-center gap-2"
               >
-                ✕
-              </button>
-            </div>
-          )}
+                <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                <span>{memoriesError}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {memoriesLoading ? (
-            <div className="space-y-3 py-2">
-              <div className="h-14 w-full skeleton-loading"></div>
-              <div className="h-14 w-full skeleton-loading"></div>
+            <div className="space-y-2.5">
+              {[1, 2, 3].map((item) => (
+                <div
+                  key={item}
+                  className="h-16 rounded-xl bg-[var(--bg-card)]/40 border border-[var(--border-color)] skeleton-loading"
+                />
+              ))}
             </div>
           ) : memories.length === 0 ? (
-            <div className="text-center py-6 text-xs text-[var(--text-muted)] border border-dashed border-[var(--border-color)] rounded-xl">
-              No saved memories yet. Share your name, goals, interests, or preferences in chat to build memory.
+            <div className="rounded-xl p-8 text-center border border-dashed border-[var(--border-color)] bg-[var(--bg-card)]/25 space-y-2">
+              <div className="w-10 h-10 rounded-xl bg-white/[0.04] border border-[var(--border-color)] flex items-center justify-center mx-auto text-[var(--text-muted)]">
+                <Brain className="w-5 h-5" strokeWidth={1.75} />
+              </div>
+              <p className="text-sm font-medium text-[var(--text-primary)]">No saved memories yet</p>
+              <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
+                Share your goals, tech stack, or preferences while chatting and Rudra will remember helpful context here.
+              </p>
             </div>
           ) : (
-            <div className="space-y-3">
-              {memories.map((memory) => {
-                const isEditing = editingId === memory.id;
-                const isBusy = busyMemoryId === memory.id;
-                const updatedLabel = memory.updated_at
-                  ? new Date(memory.updated_at).toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })
-                  : "";
+            <div className="space-y-2.5">
+              <AnimatePresence initial={false}>
+                {memories.map((memory) => {
+                  const isEditing = editingId === memory.id;
+                  const isBusy = busyMemoryId === memory.id;
+                  const dateText = formatMemoryTimestamp(memory.updated_at || memory.created_at);
 
-                return (
-                  <div
-                    key={memory.id}
-                    className="p-3.5 rounded-xl border border-[var(--border-color)] bg-black/15 flex flex-col gap-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-md bg-[var(--accent-color)]/15 border border-[var(--accent-color)]/30 text-[var(--accent-color)] text-[10px] font-bold uppercase tracking-wider">
-                          {memory.memory_type}
-                        </span>
-                        {updatedLabel && (
-                          <span className="text-[11px] text-[var(--text-muted)]">
-                            Updated {updatedLabel}
-                          </span>
-                        )}
-                      </div>
-
-                      {!isEditing && (
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            onClick={() => startEditMemory(memory)}
+                  return (
+                    <motion.div
+                      key={memory.id}
+                      layout
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.98 }}
+                      transition={SPRING_TRANSITION}
+                      className="rounded-xl p-3.5 sm:p-4 bg-[var(--bg-card)]/45 border border-[var(--border-color)] hover:border-white/15 transition-colors"
+                    >
+                      {isEditing ? (
+                        <div className="space-y-2.5">
+                          <textarea
+                            value={editingContent}
+                            onChange={(e) => setEditingContent(e.target.value)}
+                            maxLength={500}
+                            rows={2}
                             disabled={isBusy}
-                            className="px-2.5 py-1 rounded-lg border border-[var(--border-color)] text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-white/5 cursor-pointer disabled:opacity-40"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            onClick={() => deleteSingleMemory(memory.id)}
-                            disabled={isBusy}
-                            className="px-2.5 py-1 rounded-lg border border-red-500/20 text-[11px] font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer disabled:opacity-40"
-                          >
-                            {isBusy ? "..." : "Delete"}
-                          </button>
+                            autoFocus
+                            className="neo-input w-full px-3 py-2 rounded-xl text-sm resize-none"
+                            aria-label="Edit memory content"
+                          />
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                              {editingContent.length}/500
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={cancelEditMemory}
+                                disabled={isBusy}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--border-color)] text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                              >
+                                <X className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                <span>Cancel</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => saveEditMemory(memory.id)}
+                                disabled={isBusy}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--accent-color)] text-white text-xs font-medium hover:opacity-90 cursor-pointer disabled:opacity-50"
+                              >
+                                {isBusy ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
+                                ) : (
+                                  <Check className="w-3.5 h-3.5" strokeWidth={2} />
+                                )}
+                                <span>Save</span>
+                              </button>
+                            </div>
+                          </div>
                         </div>
-                      )}
-                    </div>
+                      ) : (
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 space-y-1.5 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                className={`px-2 py-0.5 rounded-md border text-[11px] font-medium capitalize ${getMemoryBadgeStyle(
+                                  memory.memory_type
+                                )}`}
+                              >
+                                {memory.memory_type || "memory"}
+                              </span>
+                              {dateText && (
+                                <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                                  {dateText}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-sm text-[var(--text-primary)] leading-relaxed break-words">
+                              {memory.content}
+                            </p>
+                          </div>
 
-                    {isEditing ? (
-                      <div className="space-y-2 pt-1">
-                        <textarea
-                          rows={2}
-                          maxLength={500}
-                          value={editingContent}
-                          onChange={(e) => setEditingContent(e.target.value)}
-                          disabled={isBusy}
-                          className="neo-input w-full px-3 py-2 rounded-xl text-xs resize-none"
-                          aria-label={`Edit ${memory.memory_type} memory`}
-                        />
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] text-[var(--text-muted)]">
-                            {editingContent.trim().length}/500
-                          </span>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1 shrink-0">
                             <button
-                              onClick={cancelEditMemory}
+                              type="button"
+                              onClick={() => startEditMemory(memory)}
                               disabled={isBusy}
-                              className="px-3 py-1 rounded-lg border border-[var(--border-color)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-40"
+                              title="Edit memory"
+                              aria-label="Edit memory"
+                              className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-white/[0.06] transition-colors cursor-pointer disabled:opacity-40"
                             >
-                              Cancel
+                              <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} />
                             </button>
                             <button
-                              onClick={() => saveEditMemory(memory.id)}
+                              type="button"
+                              onClick={() => deleteSingleMemory(memory.id)}
                               disabled={isBusy}
-                              className="neo-btn px-3 py-1 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-40"
+                              title="Delete memory"
+                              aria-label="Delete memory"
+                              className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer disabled:opacity-40"
                             >
-                              {isBusy ? "Saving..." : "Save"}
+                              {isBusy ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
+                              ) : (
+                                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                              )}
                             </button>
                           </div>
                         </div>
-                      </div>
-                    ) : (
-                      <p className="text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed break-words">
-                        {memory.content}
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
+                      )}
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
             </div>
           )}
-        </div>
-
-        {/* Account Actions */}
-        <div className="flex flex-col sm:flex-row gap-4 justify-end border-t border-[var(--border-color)] pt-6">
-          <button
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className={`glass-card border border-[var(--border-color)] hover:bg-red-500/10 hover:border-red-500/30 text-red-400 font-semibold px-6 py-3 rounded-xl text-xs uppercase tracking-widest transition-all duration-300 text-center ${isLoggingOut ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
-          >
-            {isLoggingOut ? "Signing Out..." : "Sign Out Account"}
-          </button>
-          <Link
-            href="/"
-            className="neo-btn text-white font-semibold px-8 py-3 rounded-xl text-xs uppercase tracking-widest text-center transition-all duration-300 block cursor-pointer"
-          >
-            Return to Chat Space
-          </Link>
-        </div>
-
-      </div>
+        </section>
+      </main>
     </div>
   );
 }
@@ -611,8 +787,8 @@ export default function ProfileView() {
   return (
     <Suspense
       fallback={
-        <div className="h-[100dvh] w-screen flex items-center justify-center futuristic-bg bg-[var(--bg-main)] text-xs text-[var(--text-muted)] uppercase tracking-widest">
-          Loading Profile...
+        <div className="futuristic-bg min-h-[100dvh] w-full flex items-center justify-center p-6">
+          <Loader2 className="w-7 h-7 text-[var(--accent-color)] animate-spin" strokeWidth={1.75} />
         </div>
       }
     >

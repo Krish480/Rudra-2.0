@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { motion } from "motion/react";
+import { PanelLeft, Plus, Settings } from "lucide-react";
 
 export default function Header({
   sidebarOpen,
@@ -11,20 +13,19 @@ export default function Header({
   isCreatingChat = false,
 }) {
   return (
-    <header className="h-14 shrink-0 w-full flex items-center justify-between gap-2 px-3 sm:px-5 border-b border-[var(--border-color)] backdrop-blur-md bg-[var(--bg-header)] z-30 select-none transition-colors duration-200">
+    <header className="h-14 shrink-0 w-full flex items-center justify-between gap-2 px-3 sm:px-5 border-b border-[var(--border-color)] backdrop-blur-xl bg-[var(--bg-header)] z-30 select-none transition-colors duration-200">
       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-        <button
+        <motion.button
           type="button"
+          whileTap={{ scale: 0.94 }}
           onClick={onToggleSidebar}
-          className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center bg-[var(--bg-card)]/80 border border-[var(--border-color)] hover:border-[var(--accent-color)] text-[var(--text-secondary)] hover:text-[var(--accent-color)] transition-colors shadow-sm cursor-pointer shrink-0"
-          title={sidebarOpen ? "Collapse Sidebar" : "Expand Sidebar"}
-          aria-label={sidebarOpen ? "Collapse Sidebar" : "Expand Sidebar"}
+          className="w-9 h-9 rounded-xl flex items-center justify-center bg-[var(--bg-card)]/70 border border-[var(--border-color)] hover:border-[var(--accent-color)]/50 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer shrink-0"
+          title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+          aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
           aria-expanded={sidebarOpen}
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
-        </button>
+          <PanelLeft className="w-4 h-4" strokeWidth={1.75} />
+        </motion.button>
 
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="relative w-7 h-7 shrink-0 drop-shadow-[0_0_8px_var(--accent-glow)]">
@@ -37,11 +38,11 @@ export default function Header({
             />
           </div>
           <div className="min-w-0">
-            <h1 className="font-bold text-xs sm:text-sm tracking-wide text-[var(--text-primary)] truncate max-w-[150px] sm:max-w-[300px] md:max-w-[420px]">
+            <h1 className="font-semibold text-sm tracking-tight text-[var(--text-primary)] truncate max-w-[160px] sm:max-w-[320px] md:max-w-[420px]">
               {activeTitle || "Rudra 2.0"}
             </h1>
             {activeTitle && (
-              <p className="text-[10px] text-[var(--text-muted)] uppercase tracking-widest hidden sm:block">
+              <p className="text-[11px] text-[var(--text-muted)] hidden sm:block leading-none mt-0.5">
                 Rudra 2.0
               </p>
             )}
@@ -52,35 +53,26 @@ export default function Header({
       {/* Right Controls: Compact Mobile New Chat + Single Settings Gear */}
       <div className="flex items-center gap-2 shrink-0">
         {onNewChat && (
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.94 }}
             onClick={onNewChat}
             disabled={isCreatingChat}
-            title="New Chat"
-            aria-label="New Chat"
-            className="md:hidden min-w-[42px] min-h-[42px] px-2.5 rounded-xl flex items-center justify-center bg-[var(--bg-card)]/80 border border-[var(--border-color)] hover:border-[var(--accent-color)] text-[var(--text-secondary)] hover:text-[var(--accent-color)] transition-colors cursor-pointer disabled:opacity-50"
+            title="New chat"
+            aria-label="New chat"
+            className="md:hidden w-9 h-9 rounded-xl flex items-center justify-center bg-[var(--bg-card)]/70 border border-[var(--border-color)] hover:border-[var(--accent-color)]/50 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer disabled:opacity-50"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M12 4v16m8-8H4" />
-            </svg>
-          </button>
+            <Plus className="w-4 h-4" strokeWidth={1.75} />
+          </motion.button>
         )}
 
         <Link
           href="/settings"
           title="Settings"
           aria-label="Open Settings"
-          className="min-w-[42px] min-h-[42px] rounded-xl flex items-center justify-center bg-[var(--bg-card)]/80 border border-[var(--border-color)] hover:border-[var(--accent-color)] text-[var(--text-secondary)] hover:text-[var(--accent-color)] transition-colors shadow-sm"
+          className="w-9 h-9 rounded-xl flex items-center justify-center bg-[var(--bg-card)]/70 border border-[var(--border-color)] hover:border-[var(--accent-color)]/50 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="1.9"
-              d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
-            />
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-          </svg>
+          <Settings className="w-4 h-4" strokeWidth={1.75} />
         </Link>
       </div>
     </header>

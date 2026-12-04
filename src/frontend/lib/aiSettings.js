@@ -1,204 +1,253 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState } from "react";
+
+const STORAGE_KEYS = {
+  model: "rudra_selected_model",
+  ttsProvider: "rudra_tts_provider",
+  legacyTtsProvider: "rudra_selected_tts_provider",
+  voice: "rudra_selected_voice",
+};
+
+const SETTINGS_EVENT = "rudra-ai-settings-change";
+
+export const DEFAULT_AI_SETTINGS = {
+  selectedModel: "openrouter/free",
+  selectedTtsProvider: "auto",
+  selectedVoice: "default",
+};
 
 export const AI_MODEL_OPTIONS = [
   {
     id: "openrouter/free",
-    label: "Auto Smart Router",
-    tag: "Adaptive • Free",
-    description: "Automatically selects the best available free model on OpenRouter.",
+    label: "Auto Router",
+    provider: "OpenRouter",
+    badge: "Auto Routing",
+    latency: "~0.8s TTFT",
+    contextWindow: "Dynamic",
+    description: "Intelligently routes each prompt to the best available free reasoning or chat endpoint.",
   },
   {
     id: "meta-llama/llama-3.3-70b-instruct:free",
     label: "Llama 3.3 70B",
-    tag: "Deep Reasoning",
-    description: "High-capacity 70B open model for complex logic, writing, and Q&A.",
+    provider: "Meta",
+    badge: "Complex Reasoning",
+    latency: "~1.4s TTFT",
+    contextWindow: "128k ctx",
+    description: "Deep analytical reasoning, structured architecture planning, and nuanced long-form synthesis.",
   },
   {
     id: "google/gemma-3-27b-it:free",
     label: "Gemma 3 27B",
-    tag: "Fast & Balanced",
-    description: "Responsive multimodal-grade instruction model with crisp summaries.",
+    provider: "Google",
+    badge: "Multimodal & Fast",
+    latency: "~0.9s TTFT",
+    contextWindow: "128k ctx",
+    description: "Crisp explanations, balanced instruction following, and responsive everyday conversation.",
   },
   {
     id: "mistralai/mistral-small-3.1-24b-instruct:free",
     label: "Mistral Small 3.1",
-    tag: "Concise & Code",
-    description: "Lean 24B model tuned for coding clarity and low-latency chat.",
+    provider: "Mistral AI",
+    badge: "Low-Latency Code",
+    latency: "~0.7s TTFT",
+    contextWindow: "96k ctx",
+    description: "Ultra-responsive coding assistance, refactoring, and concise technical answers.",
   },
 ];
 
 export const TTS_PROVIDER_OPTIONS = [
   {
     id: "auto",
-    label: "Auto (ElevenLabs + Kokoro)",
-    description: "Uses ElevenLabs primary and automatically falls back to local Kokoro.",
+    label: "Automatic Fallback",
+    engineLabel: "Auto Neural",
+    description: "Prefers ElevenLabs cloud synthesis and falls back seamlessly to Kokoro local neural TTS.",
   },
   {
     id: "elevenlabs",
-    label: "ElevenLabs",
-    description: "Cloud neural voices powered by ElevenLabs Multilingual v2.",
+    label: "ElevenLabs Neural",
+    engineLabel: "ElevenLabs Neural",
+    description: "Expressive studio-grade cloud voice synthesis with natural breath and cadence.",
   },
   {
     id: "kokoro",
-    label: "Kokoro Local",
-    description: "On-server Kokoro ONNX voice synthesis (requires kokoro-js).",
+    label: "Kokoro ONNX",
+    engineLabel: "Kokoro ONNX",
+    description: "Fast, private local ONNX neural voice generation with zero external quota usage.",
   },
 ];
 
 export const VOICE_OPTIONS = [
   {
     id: "default",
-    label: "ElevenLabs Default",
-    style: "Account Default",
+    label: "Default Studio Voice",
     provider: "elevenlabs",
-    providerLabel: "ElevenLabs",
+    engineLabel: "ElevenLabs Neural",
+    accent: "Neutral Studio",
+    tone: "Balanced, articulate",
+    description: "Rudra's primary studio preset configured for crisp daily conversation.",
   },
   {
     id: "21m00Tcm4TlvDq8ikWAM",
     label: "Rachel",
-    style: "Warm & Clear",
     provider: "elevenlabs",
-    providerLabel: "ElevenLabs",
+    engineLabel: "ElevenLabs Neural",
+    accent: "American",
+    tone: "Calm, narrative",
+    description: "Warm, composed delivery suited for thoughtful walkthroughs and reading.",
   },
   {
     id: "EXAVITQu4vr4xnSDxMaL",
     label: "Sarah",
-    style: "Soft & Conversational",
     provider: "elevenlabs",
-    providerLabel: "ElevenLabs",
+    engineLabel: "ElevenLabs Neural",
+    accent: "American",
+    tone: "Soft, conversational",
+    description: "Natural, approachable tone ideal for casual dialogue and brainstorming.",
   },
   {
     id: "TX3LPaxmHKxFdv7VOQHJ",
     label: "Liam",
-    style: "Confident & Crisp",
     provider: "elevenlabs",
-    providerLabel: "ElevenLabs",
+    engineLabel: "ElevenLabs Neural",
+    accent: "American",
+    tone: "Focused, crisp",
+    description: "Direct and articulate baritone voice tuned for technical briefings.",
   },
   {
     id: "pNInz6obpgDQGcFmaJgB",
-    label: "Adam (ElevenLabs)",
-    style: "Deep & Narrative",
+    label: "Adam",
     provider: "elevenlabs",
-    providerLabel: "ElevenLabs",
+    engineLabel: "ElevenLabs Neural",
+    accent: "American",
+    tone: "Deep, authoritative",
+    description: "Resonant studio voice with clear diction for structured explanations.",
   },
   {
     id: "am_adam",
-    label: "Adam (Kokoro)",
-    style: "Deep & Calm",
+    label: "Adam",
     provider: "kokoro",
-    providerLabel: "Kokoro Local",
+    engineLabel: "Kokoro ONNX",
+    accent: "American",
+    tone: "Warm, grounded",
+    description: "Steady male neural timbre running cleanly on local ONNX inference.",
   },
   {
     id: "af_heart",
     label: "Heart",
-    style: "Warm & Natural",
     provider: "kokoro",
-    providerLabel: "Kokoro Local",
+    engineLabel: "Kokoro ONNX",
+    accent: "American",
+    tone: "Expressive, bright",
+    description: "Signature high-clarity Kokoro voice with natural phrasing.",
   },
   {
     id: "af_bella",
     label: "Bella",
-    style: "Bright & Expressive",
     provider: "kokoro",
-    providerLabel: "Kokoro Local",
+    engineLabel: "Kokoro ONNX",
+    accent: "American",
+    tone: "Clear, lively",
+    description: "Upbeat and crisp neural cadence for interactive Q&A.",
   },
   {
     id: "bm_george",
     label: "George",
-    style: "Crisp British",
     provider: "kokoro",
-    providerLabel: "Kokoro Local",
+    engineLabel: "Kokoro ONNX",
+    accent: "British",
+    tone: "Measured, classic",
+    description: "Composed British studio timbre for calm, deliberate responses.",
   },
 ];
 
-const KEYS = {
-  model: "rudra_selected_model",
-  provider: "rudra_tts_provider",
-  legacyProvider: "rudra_selected_tts_provider",
-  voice: "rudra_selected_voice",
-};
+const MODEL_ID_SET = new Set(AI_MODEL_OPTIONS.map((item) => item.id));
+const PROVIDER_ID_SET = new Set(TTS_PROVIDER_OPTIONS.map((item) => item.id));
+const VOICE_ID_SET = new Set(VOICE_OPTIONS.map((item) => item.id));
 
-const DEFAULT_SETTINGS = {
-  selectedModel: "openrouter/free",
-  selectedTtsProvider: "auto",
-  selectedVoice: "default",
-};
+function sanitizeSettings(candidate) {
+  const modelCandidate = candidate?.selectedModel ?? candidate?.model;
+  const providerCandidate = candidate?.selectedTtsProvider ?? candidate?.ttsProvider;
+  const voiceCandidate = candidate?.selectedVoice ?? candidate?.voiceId;
 
-const VALID_MODELS = new Set(AI_MODEL_OPTIONS.map((m) => m.id));
-const VALID_PROVIDERS = new Set(TTS_PROVIDER_OPTIONS.map((p) => p.id));
-const VALID_VOICES = new Set(VOICE_OPTIONS.map((v) => v.id));
+  const selectedModel = MODEL_ID_SET.has(modelCandidate)
+    ? modelCandidate
+    : DEFAULT_AI_SETTINGS.selectedModel;
+  const selectedTtsProvider = PROVIDER_ID_SET.has(providerCandidate)
+    ? providerCandidate
+    : DEFAULT_AI_SETTINGS.selectedTtsProvider;
+  const selectedVoice = VOICE_ID_SET.has(voiceCandidate)
+    ? voiceCandidate
+    : DEFAULT_AI_SETTINGS.selectedVoice;
 
-let cachedRawSignature = "";
-let cachedSnapshot = DEFAULT_SETTINGS;
-
-function readValidatedSettings() {
-  if (typeof window === "undefined") return DEFAULT_SETTINGS;
-
-  const rawModel = localStorage.getItem(KEYS.model) || DEFAULT_SETTINGS.selectedModel;
-  const rawProvider =
-    localStorage.getItem(KEYS.provider) ||
-    localStorage.getItem(KEYS.legacyProvider) ||
-    DEFAULT_SETTINGS.selectedTtsProvider;
-  const rawVoice = localStorage.getItem(KEYS.voice) || DEFAULT_SETTINGS.selectedVoice;
-
-  const sig = `${rawModel}|${rawProvider}|${rawVoice}`;
-  if (sig === cachedRawSignature) {
-    return cachedSnapshot;
-  }
-
-  cachedRawSignature = sig;
-  cachedSnapshot = {
-    selectedModel: VALID_MODELS.has(rawModel) ? rawModel : DEFAULT_SETTINGS.selectedModel,
-    selectedTtsProvider: VALID_PROVIDERS.has(rawProvider) ? rawProvider : DEFAULT_SETTINGS.selectedTtsProvider,
-    selectedVoice: VALID_VOICES.has(rawVoice) ? rawVoice : DEFAULT_SETTINGS.selectedVoice,
-  };
-  return cachedSnapshot;
-}
-
-function subscribe(callback) {
-  window.addEventListener("storage", callback);
-  window.addEventListener("rudra-settings-change", callback);
-  return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener("rudra-settings-change", callback);
-  };
-}
-
-function getServerSnapshot() {
-  return DEFAULT_SETTINGS;
+  return { selectedModel, selectedTtsProvider, selectedVoice };
 }
 
 export function getAiSettings() {
-  return readValidatedSettings();
+  if (typeof window === "undefined") {
+    return { ...DEFAULT_AI_SETTINGS };
+  }
+
+  try {
+    const selectedModel = window.localStorage.getItem(STORAGE_KEYS.model);
+    const selectedTtsProvider =
+      window.localStorage.getItem(STORAGE_KEYS.ttsProvider) ||
+      window.localStorage.getItem(STORAGE_KEYS.legacyTtsProvider);
+    const selectedVoice = window.localStorage.getItem(STORAGE_KEYS.voice);
+
+    return sanitizeSettings({ selectedModel, selectedTtsProvider, selectedVoice });
+  } catch {
+    return { ...DEFAULT_AI_SETTINGS };
+  }
 }
 
 export function updateAiSettings(partial) {
-  if (typeof window === "undefined") return;
+  const current = getAiSettings();
+  const next = sanitizeSettings({ ...current, ...partial });
 
-  if (partial.selectedModel && VALID_MODELS.has(partial.selectedModel)) {
-    localStorage.setItem(KEYS.model, partial.selectedModel);
-  }
-  if (partial.selectedTtsProvider && VALID_PROVIDERS.has(partial.selectedTtsProvider)) {
-    localStorage.setItem(KEYS.provider, partial.selectedTtsProvider);
-
-    const currentVoice = partial.selectedVoice || localStorage.getItem(KEYS.voice) || "default";
-    const voiceMeta = VOICE_OPTIONS.find((v) => v.id === currentVoice);
-    if (partial.selectedTtsProvider === "kokoro" && voiceMeta?.provider !== "kokoro") {
-      localStorage.setItem(KEYS.voice, "am_adam");
-    } else if (partial.selectedTtsProvider === "elevenlabs" && voiceMeta?.provider === "kokoro") {
-      localStorage.setItem(KEYS.voice, "default");
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.model, next.selectedModel);
+      window.localStorage.setItem(STORAGE_KEYS.ttsProvider, next.selectedTtsProvider);
+      window.localStorage.setItem(STORAGE_KEYS.voice, next.selectedVoice);
+    } catch {
+      // Ignore storage quota or private browsing errors
     }
-  }
-  if (partial.selectedVoice && VALID_VOICES.has(partial.selectedVoice)) {
-    localStorage.setItem(KEYS.voice, partial.selectedVoice);
+
+    window.dispatchEvent(new CustomEvent(SETTINGS_EVENT, { detail: next }));
   }
 
-  cachedRawSignature = "";
-  window.dispatchEvent(new Event("rudra-settings-change"));
+  return next;
 }
 
 export function useAiSettings() {
-  return useSyncExternalStore(subscribe, readValidatedSettings, getServerSnapshot);
+  const [settings, setSettings] = useState(DEFAULT_AI_SETTINGS);
+
+  useEffect(() => {
+    const sync = () => setSettings(getAiSettings());
+    sync();
+
+    window.addEventListener(SETTINGS_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(SETTINGS_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  const update = useCallback((partial) => {
+    const next = updateAiSettings(partial);
+    setSettings(next);
+    return next;
+  }, []);
+
+  return {
+    selectedModel: settings.selectedModel,
+    selectedTtsProvider: settings.selectedTtsProvider,
+    selectedVoice: settings.selectedVoice,
+    updateSettings: update,
+    modelOptions: AI_MODEL_OPTIONS,
+    providerOptions: TTS_PROVIDER_OPTIONS,
+    voiceOptions: VOICE_OPTIONS,
+  };
 }

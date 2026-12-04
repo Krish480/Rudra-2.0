@@ -3,6 +3,8 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { motion, AnimatePresence } from "motion/react";
+import { AlertCircle, ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
 import AuthShell from "@frontend/components/auth/AuthShell";
 import GoogleAuthButton from "@frontend/components/auth/GoogleAuthButton";
 import PasswordField from "@frontend/components/auth/PasswordField";
@@ -28,7 +30,7 @@ function LoginFormContent() {
       setErrorMessage(QUERY_ERRORS[errParam]);
     }
     if (searchParams.get("registered") === "true") {
-      setInfoMessage("Account created! Sign in with your email or username below.");
+      setInfoMessage("Account created. Sign in with your email or username below.");
     }
   }, [searchParams]);
 
@@ -66,20 +68,34 @@ function LoginFormContent() {
 
   return (
     <>
-      {errorMessage && (
-        <div
-          role="alert"
-          className="mb-5 p-3.5 rounded-xl border border-red-500/25 bg-red-500/10 text-red-400 text-xs font-medium text-center animate-fade-in"
-        >
-          ⚠️ {errorMessage}
-        </div>
-      )}
+      <AnimatePresence mode="wait">
+        {errorMessage && (
+          <motion.div
+            key="login-error"
+            role="alert"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            className="mb-4 p-3 rounded-xl border border-red-500/25 bg-red-500/10 text-red-400 text-xs font-medium flex items-start gap-2.5"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
+            <span>{errorMessage}</span>
+          </motion.div>
+        )}
 
-      {infoMessage && (
-        <div className="mb-5 p-3.5 rounded-xl border border-green-500/25 bg-green-500/10 text-green-400 text-xs font-medium text-center animate-fade-in">
-          ✅ {infoMessage}
-        </div>
-      )}
+        {infoMessage && (
+          <motion.div
+            key="login-info"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            className="mb-4 p-3 rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-400 text-xs font-medium flex items-start gap-2.5"
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
+            <span>{infoMessage}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <GoogleAuthButton
         label="Continue with Google"
@@ -91,12 +107,9 @@ function LoginFormContent() {
         }}
       />
 
-      {/* Divider */}
       <div className="relative my-5 flex items-center">
         <div className="flex-grow border-t border-[var(--border-color)]" />
-        <span className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-          or continue with email
-        </span>
+        <span className="px-3 text-xs text-[var(--text-muted)]">or continue with email</span>
         <div className="flex-grow border-t border-[var(--border-color)]" />
       </div>
 
@@ -104,9 +117,9 @@ function LoginFormContent() {
         <div className="space-y-1.5">
           <label
             htmlFor="login-identifier"
-            className="block text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase"
+            className="block text-xs font-medium text-[var(--text-secondary)]"
           >
-            Email or Username
+            Email or username
           </label>
           <input
             id="login-identifier"
@@ -120,7 +133,7 @@ function LoginFormContent() {
               if (errorMessage) setErrorMessage("");
             }}
             disabled={isLoading}
-            className="neo-input w-full min-h-[46px] px-4 py-2.5 rounded-xl text-base sm:text-sm"
+            className="neo-input w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-base sm:text-sm"
           />
         </div>
 
@@ -136,30 +149,31 @@ function LoginFormContent() {
           disabled={isLoading}
         />
 
-        <button
+        <motion.button
           type="submit"
+          whileTap={{ scale: 0.99 }}
           disabled={isLoading}
-          className="neo-btn w-full min-h-[46px] py-3 rounded-xl font-bold text-sm tracking-wider text-white flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed mt-2"
+          className="neo-btn w-full min-h-[44px] py-2.5 rounded-xl font-semibold text-sm text-white flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed mt-2"
         >
           {isLoading ? (
             <>
-              <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-              </svg>
-              <span>SIGNING IN...</span>
+              <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.75} />
+              <span>Signing in...</span>
             </>
           ) : (
-            <span>SIGN IN TO RUDRA</span>
+            <>
+              <span>Sign in to Rudra</span>
+              <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
+            </>
           )}
-        </button>
+        </motion.button>
       </form>
 
       <div className="mt-6 text-center text-xs text-[var(--text-muted)]">
-        New to Rudra AI?{" "}
+        New to Rudra?{" "}
         <Link
           href="/register"
-          className="text-[var(--accent-color)] font-semibold hover:underline"
+          className="text-[var(--accent-color)] font-medium hover:underline"
         >
           Create an account
         </Link>
@@ -170,7 +184,7 @@ function LoginFormContent() {
 
 export default function LoginView() {
   return (
-    <AuthShell title="RUDRA AI" subtitle="Empowering Human Intelligence">
+    <AuthShell title="Welcome back to Rudra" subtitle="Sign in to continue your workspace and memory">
       <Suspense fallback={<div className="py-10 text-center text-xs text-[var(--text-muted)]">Loading...</div>}>
         <LoginFormContent />
       </Suspense>

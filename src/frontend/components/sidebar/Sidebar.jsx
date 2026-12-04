@@ -4,6 +4,19 @@ import { useState, useMemo, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { motion, AnimatePresence } from "motion/react";
+import {
+  Check,
+  LogOut,
+  MessageSquare,
+  Pencil,
+  Plus,
+  Search,
+  Settings,
+  Trash2,
+  User,
+  X,
+} from "lucide-react";
 import UserAvatar from "../auth/UserAvatar";
 
 export default function Sidebar({
@@ -143,7 +156,7 @@ export default function Sidebar({
       <div
         onClick={() => setSidebarOpen(false)}
         aria-hidden="true"
-        className={`fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-300 z-40 md:hidden ${
+        className={`fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-200 z-40 md:hidden ${
           sidebarOpen ? "opacity-100 visible" : "opacity-0 invisible pointer-events-none"
         }`}
       />
@@ -171,35 +184,39 @@ export default function Sidebar({
               <div className="relative w-7 h-7 drop-shadow-[0_0_8px_var(--accent-glow)]">
                 <Image src="/Rudra logo.png" fill className="object-contain" alt="Rudra" />
               </div>
-              <span className="font-bold text-sm tracking-wide text-[var(--text-primary)] select-none">
+              <span className="font-semibold text-sm tracking-tight text-[var(--text-primary)] select-none">
                 Rudra AI
               </span>
             </div>
 
             <button
+              type="button"
               onClick={() => setSidebarOpen(false)}
-              className="md:hidden min-w-[36px] min-h-[36px] rounded-xl flex items-center justify-center bg-black/20 border border-[var(--border-color)] text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
-              aria-label="Close Sidebar"
+              className="md:hidden w-8 h-8 rounded-lg flex items-center justify-center bg-[var(--bg-card)]/70 border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+              aria-label="Close sidebar"
             >
-              ✕
+              <X className="w-4 h-4" strokeWidth={1.75} />
             </button>
           </div>
 
           {/* New Chat & Search */}
           <div className="p-3.5 space-y-2.5 shrink-0">
-            <button
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.98 }}
               onClick={() => {
                 if (isCreatingChat) return;
                 createNewChat();
                 closeOnMobile();
               }}
               disabled={isCreatingChat}
-              className={`neo-btn w-full min-h-[44px] px-4 py-2.5 rounded-xl font-semibold text-sm text-white transition-all duration-200 ${
+              className={`neo-btn w-full min-h-[42px] px-4 py-2 rounded-xl font-semibold text-sm text-white flex items-center justify-center gap-2 transition-all duration-200 ${
                 isCreatingChat ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
               }`}
             >
-              {isCreatingChat ? "Creating..." : "+ New Chat"}
-            </button>
+              <Plus className="w-4 h-4" strokeWidth={2} />
+              <span>{isCreatingChat ? "Creating..." : "New chat"}</span>
+            </motion.button>
 
             <div className="relative">
               <input
@@ -208,57 +225,57 @@ export default function Sidebar({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search conversations..."
                 aria-label="Search conversations"
-                className="neo-input w-full min-h-[40px] pl-8 pr-8 py-2 rounded-xl text-xs bg-[var(--bg-input)] text-[var(--text-primary)] placeholder-[var(--text-muted)]"
+                className="neo-input w-full min-h-[38px] pl-8 pr-8 py-1.5 rounded-xl text-xs bg-[var(--bg-input)] text-[var(--text-primary)] placeholder-[var(--text-muted)]"
               />
-              <svg
+              <Search
                 className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"
-                />
-              </svg>
+                strokeWidth={1.75}
+              />
               {searchQuery && (
                 <button
+                  type="button"
                   onClick={() => setSearchQuery("")}
                   aria-label="Clear search"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
-                  ✕
+                  <X className="w-3.5 h-3.5" strokeWidth={1.75} />
                 </button>
               )}
             </div>
           </div>
 
           {/* Action Error Feedback */}
-          {actionError && (
-            <div className="mx-3.5 mb-2 px-3 py-2 rounded-xl border border-red-500/20 bg-red-500/10 text-red-400 text-[11px] flex items-center justify-between gap-2 shrink-0">
-              <span className="truncate">{actionError}</span>
-              <button
-                onClick={() => setActionError("")}
-                className="text-xs font-bold opacity-70 hover:opacity-100 cursor-pointer shrink-0"
-                aria-label="Dismiss error"
+          <AnimatePresence>
+            {actionError && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                className="mx-3.5 mb-2 px-3 py-2 rounded-xl border border-red-500/20 bg-red-500/10 text-red-400 text-[11px] flex items-center justify-between gap-2 shrink-0"
               >
-                ✕
-              </button>
-            </div>
-          )}
+                <span className="truncate">{actionError}</span>
+                <button
+                  type="button"
+                  onClick={() => setActionError("")}
+                  className="opacity-70 hover:opacity-100 cursor-pointer shrink-0"
+                  aria-label="Dismiss error"
+                >
+                  <X className="w-3.5 h-3.5" strokeWidth={1.75} />
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Conversation History List */}
           <div className="flex-1 px-3 overflow-y-auto text-xs space-y-1 scrollbar-thin pb-3">
-            <div className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-widest px-2.5 py-1">
-              Recent Chats
+            <div className="text-[11px] font-medium text-[var(--text-muted)] px-2.5 py-1">
+              Recent conversations
             </div>
 
             {conversations.length === 0 && (
-              <div className="opacity-50 text-center mt-10 py-4 select-none">
-                <div className="text-xl mb-1">💬</div>
-                No conversations yet
+              <div className="opacity-60 text-center mt-10 py-4 select-none flex flex-col items-center gap-2 text-[var(--text-muted)]">
+                <MessageSquare className="w-5 h-5" strokeWidth={1.75} />
+                <span>No conversations yet</span>
               </div>
             )}
 
@@ -282,19 +299,18 @@ export default function Sidebar({
                     loadConversation(conv.id);
                     closeOnMobile();
                   }}
-                  className={`relative min-h-[42px] px-2.5 py-2 rounded-xl cursor-pointer transition-all duration-200 flex items-center gap-2 group select-none ${
+                  className={`relative min-h-[40px] px-2.5 py-2 rounded-xl cursor-pointer transition-all duration-150 flex items-center gap-2 group select-none ${
                     isActive
-                      ? "bg-gradient-to-r from-[var(--accent-color)]/15 to-transparent border-l-2 border-[var(--accent-color)] text-[var(--text-primary)] shadow-sm"
+                      ? "bg-gradient-to-r from-[var(--accent-color)]/15 to-transparent border-l-2 border-[var(--accent-color)] text-[var(--text-primary)]"
                       : "hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border-l-2 border-transparent"
                   }`}
                 >
-                  <span
-                    className={`text-xs shrink-0 ${
+                  <MessageSquare
+                    className={`w-3.5 h-3.5 shrink-0 ${
                       isActive ? "text-[var(--accent-color)]" : "text-[var(--text-muted)]"
                     }`}
-                  >
-                    💬
-                  </span>
+                    strokeWidth={1.75}
+                  />
 
                   {isEditing ? (
                     <div
@@ -321,22 +337,24 @@ export default function Sidebar({
                         aria-label="Edit conversation title"
                       />
                       <button
+                        type="button"
                         onClick={(e) => saveRename(e, conv.id)}
                         disabled={isBusy}
                         title="Save title"
                         aria-label="Save title"
-                        className="p-1.5 rounded-md text-green-400 hover:bg-green-500/10 cursor-pointer disabled:opacity-40"
+                        className="p-1.5 rounded-md text-emerald-400 hover:bg-emerald-500/10 cursor-pointer disabled:opacity-40"
                       >
-                        ✓
+                        <Check className="w-3.5 h-3.5" strokeWidth={1.75} />
                       </button>
                       <button
+                        type="button"
                         onClick={cancelRename}
                         disabled={isBusy}
                         title="Cancel rename"
                         aria-label="Cancel rename"
                         className="p-1.5 rounded-md text-[var(--text-muted)] hover:bg-white/5 cursor-pointer disabled:opacity-40"
                       >
-                        ✕
+                        <X className="w-3.5 h-3.5" strokeWidth={1.75} />
                       </button>
                     </div>
                   ) : isConfirmingDelete ? (
@@ -344,21 +362,23 @@ export default function Sidebar({
                       className="flex items-center justify-between gap-1.5 flex-1 min-w-0"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <span className="text-[11px] font-semibold text-red-400 truncate">
+                      <span className="text-[11px] font-medium text-red-400 truncate">
                         Delete chat?
                       </span>
                       <div className="flex items-center gap-1 shrink-0">
                         <button
+                          type="button"
                           onClick={(e) => confirmDelete(e, conv.id)}
                           disabled={isBusy}
-                          className="px-2 py-1 rounded-md bg-red-500/20 border border-red-500/40 text-red-300 text-[10px] font-bold hover:bg-red-500/30 cursor-pointer disabled:opacity-40"
+                          className="px-2 py-1 rounded-md bg-red-500/20 border border-red-500/40 text-red-300 text-[10px] font-semibold hover:bg-red-500/30 cursor-pointer disabled:opacity-40"
                         >
                           {isBusy ? "..." : "Yes"}
                         </button>
                         <button
+                          type="button"
                           onClick={cancelDelete}
                           disabled={isBusy}
-                          className="px-2 py-1 rounded-md bg-white/5 border border-[var(--border-color)] text-[var(--text-muted)] text-[10px] font-semibold hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-40"
+                          className="px-2 py-1 rounded-md bg-white/5 border border-[var(--border-color)] text-[var(--text-muted)] text-[10px] font-medium hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-40"
                         >
                           No
                         </button>
@@ -372,34 +392,22 @@ export default function Sidebar({
 
                       <div className="flex items-center gap-0.5 shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
                         <button
+                          type="button"
                           onClick={(e) => startRename(e, conv)}
                           title="Rename chat"
                           aria-label={`Rename ${conv.title || "New Chat"}`}
                           className="p-1.5 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-white/10 cursor-pointer"
                         >
-                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth="2"
-                              d="M15.232 5.232l3.536 3.536M9 13l6.586-6.586a2 2 0 112.828 2.828L11.828 15.828a2 2 0 01-1.414.586H7v-3a2 2 0 01.586-1.414z"
-                            />
-                          </svg>
+                          <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} />
                         </button>
                         <button
+                          type="button"
                           onClick={(e) => requestDelete(e, conv.id)}
                           title="Delete chat"
                           aria-label={`Delete ${conv.title || "New Chat"}`}
                           className="p-1.5 rounded-md text-[var(--text-muted)] hover:text-red-400 hover:bg-red-500/10 cursor-pointer"
                         >
-                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth="2"
-                              d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3M4 7h16"
-                            />
-                          </svg>
+                          <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                         </button>
                       </div>
                     </>
@@ -418,13 +426,13 @@ export default function Sidebar({
                   onClick={closeOnMobile}
                   className="flex items-center gap-2.5 p-2 rounded-xl bg-[var(--bg-hover)] hover:border-[var(--accent-color)]/35 border border-[var(--border-color)] transition-all"
                 >
-                  <UserAvatar user={user} sizeClass="w-9 h-9 text-sm" roundedClass="rounded-xl" />
+                  <UserAvatar user={user} sizeClass="w-9 h-9 text-sm" roundedClass="rounded-full" />
                   <div className="min-w-0 flex-1">
-                    <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                    <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
                       {user.username}
                     </div>
                     <div className="text-[11px] text-[var(--text-muted)] truncate">
-                      {user.email || "Manage Profile & Memory"}
+                      {user.email || "Manage profile & memory"}
                     </div>
                   </div>
                 </Link>
@@ -433,32 +441,36 @@ export default function Sidebar({
                   <Link
                     href="/profile"
                     onClick={closeOnMobile}
-                    className="min-h-[36px] flex items-center justify-center rounded-xl border border-[var(--border-color)] text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                    className="min-h-[34px] flex items-center justify-center gap-1 rounded-xl border border-[var(--border-color)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
                   >
-                    Profile
+                    <User className="w-3 h-3" strokeWidth={1.75} />
+                    <span>Profile</span>
                   </Link>
                   <Link
                     href="/settings"
                     onClick={closeOnMobile}
-                    className="min-h-[36px] flex items-center justify-center rounded-xl border border-[var(--border-color)] text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                    className="min-h-[34px] flex items-center justify-center gap-1 rounded-xl border border-[var(--border-color)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
                   >
-                    Settings
+                    <Settings className="w-3 h-3" strokeWidth={1.75} />
+                    <span>Settings</span>
                   </Link>
                   <button
+                    type="button"
                     onClick={handleLogout}
                     disabled={isLoggingOut}
-                    className="min-h-[36px] rounded-xl border border-red-500/20 bg-red-500/10 text-[11px] font-semibold text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer disabled:opacity-50"
+                    className="min-h-[34px] flex items-center justify-center gap-1 rounded-xl border border-red-500/20 bg-red-500/10 text-[11px] font-medium text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer disabled:opacity-50"
                   >
-                    {isLoggingOut ? "..." : "Logout"}
+                    <LogOut className="w-3 h-3" strokeWidth={1.75} />
+                    <span>{isLoggingOut ? "..." : "Logout"}</span>
                   </button>
                 </div>
               </>
             ) : (
               <Link
                 href="/login"
-                className="neo-btn w-full min-h-[40px] flex items-center justify-center rounded-xl text-xs font-bold text-white"
+                className="neo-btn w-full min-h-[40px] flex items-center justify-center rounded-xl text-xs font-semibold text-white"
               >
-                Sign In
+                Sign in
               </Link>
             )}
           </div>
