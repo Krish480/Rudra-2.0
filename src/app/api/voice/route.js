@@ -4,13 +4,25 @@ import { parseJsonBody, validateString } from "@backend/middleware/validation";
 import { createRateLimiter, rateLimitResponse } from "@backend/middleware/rate-limit";
 import { logger } from "@backend/utils/logger";
 import { generateSpeech, TTSError } from "@backend/services/tts/ttsProvider";
-import { validateTtsProvider, validateTtsVoice } from "@backend/config/allowlists";
+import { validateTtsProvider } from "@backend/config/allowlists";
 
 // Rate limiter: 30 voice generation/preview requests per authenticated user per 15 minutes.
 const voiceLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, maxAttempts: 30 });
 
 function mapTTSErrorToResponse(error) {
-  if (error.code === "invalid_input" || error.code === "invalid_provider" || error.code === "invalid_voice") {
+  if (error.code === "VOICE_NOT_CONFIGURED") {
+    return {
+      status: 400,
+      code: "VOICE_NOT_CONFIGURED",
+      message: error.message,
+    };
+  }
+
+  if (
+    error.code === "invalid_input" ||
+    error.code === "invalid_provider" ||
+    error.code === "invalid_voice"
+  ) {
     return {
       status: 400,
       code: "INVALID_VOICE_REQUEST",
@@ -78,7 +90,10 @@ export async function POST(req) {
     const text = validateString(data.text, { minLength: 1, maxLength: 2000 });
     if (!text) {
       return NextResponse.json(
-        { code: "INVALID_VOICE_REQUEST", message: "Valid text (max 2000 characters) is required for voice generation." },
+        {
+          code: "INVALID_VOICE_REQUEST",
+          message: "Valid text (max 2000 characters) is required for voice generation.",
+        },
         { status: 400 }
       );
     }
@@ -91,14 +106,6 @@ export async function POST(req) {
       );
     }
 
-    const voiceCheck = validateTtsVoice(data.voiceId);
-    if (!voiceCheck.valid) {
-      return NextResponse.json(
-        { code: "INVALID_VOICE_REQUEST", message: "Invalid voice ID selected." },
-        { status: 400 }
-      );
-    }
-
     const limit = voiceLimiter.check(`voice:${auth.userId}`);
     if (!limit.allowed) {
       return rateLimitResponse(limit.retryAfterMs);
@@ -107,7 +114,7 @@ export async function POST(req) {
     const result = await generateSpeech({
       text,
       provider: providerCheck.provider,
-      voiceId: voiceCheck.voiceId || undefined,
+      voiceId: typeof data.voiceId === "string" ? data.voiceId : undefined,
     });
 
     const headers = {

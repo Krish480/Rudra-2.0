@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "motion/react";
@@ -33,8 +33,16 @@ import {
   useAiSettings,
 } from "@frontend/lib/aiSettings";
 
-const PREVIEW_SAMPLE_TEXT =
+const PREVIEW_SAMPLE_TEXT_INDIAN =
+  "Namaste! Main Rudra hoon, aapka personal AI assistant. Bataiye aaj hum kya build karne wale hain?";
+const PREVIEW_SAMPLE_TEXT_ENGLISH =
   "Hello! I am Rudra, your personal AI assistant. How can we build together today?";
+
+const VOICE_REGION_TABS = [
+  { id: "all", label: "All Voices" },
+  { id: "indian", label: "Indian Voices" },
+  { id: "american", label: "American & Global" },
+];
 
 const SPRING_TRANSITION = { type: "spring", stiffness: 420, damping: 32 };
 
@@ -109,7 +117,8 @@ export default function SettingsView() {
   const [providerStatus, setProviderStatus] = useState(null);
   const [statusLoading, setStatusLoading] = useState(false);
 
-  // Voice preview state
+  // Voice region filter & preview state
+  const [voiceRegion, setVoiceRegion] = useState("all");
   const [previewVoiceId, setPreviewVoiceId] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewPlaying, setPreviewPlaying] = useState(false);
@@ -246,6 +255,50 @@ export default function SettingsView() {
     return analyserRef.current;
   }, []);
 
+  const { allVoices, indianVoices, americanVoices } = useMemo(() => {
+    const statusLoaded = Boolean(providerStatus);
+    const customVoices = providerStatus?.elevenlabs?.customVoices || [];
+    const configuredPresets = providerStatus?.elevenlabs?.configuredPresets || {};
+    const consumedCustomIds = new Set();
+
+    const mergedStatic = VOICE_OPTIONS.map((voice) => {
+      if (voice.region === "indian") {
+        const tokens = voice.matchTokens || [voice.presetKey];
+        const matchedCustom = customVoices.find((cv) =>
+          tokens.some((tok) => String(cv.name || cv.label || "").toLowerCase().includes(tok))
+        );
+        if (matchedCustom) {
+          consumedCustomIds.add(matchedCustom.id);
+        }
+        const isConfigured = !statusLoaded
+          ? true
+          : Boolean(configuredPresets[voice.id] || matchedCustom);
+        return {
+          ...voice,
+          isConfigured,
+          syncedFromMyVoices: Boolean(matchedCustom),
+        };
+      }
+      return { ...voice, isConfigured: true };
+    });
+
+    const staticIdSet = new Set(VOICE_OPTIONS.map((v) => v.id));
+    const extraCustom = customVoices
+      .filter((cv) => cv?.id && !consumedCustomIds.has(cv.id) && !staticIdSet.has(cv.id))
+      .map((cv) => ({
+        ...cv,
+        isConfigured: true,
+        isCustom: true,
+      }));
+
+    const combined = [...mergedStatic, ...extraCustom];
+    return {
+      allVoices: combined,
+      indianVoices: combined.filter((v) => v.region === "indian"),
+      americanVoices: combined.filter((v) => v.region !== "indian"),
+    };
+  }, [providerStatus]);
+
   const handleSelectVoice = (voice) => {
     updateAiSettings({
       selectedVoice: voice.id,
@@ -254,7 +307,7 @@ export default function SettingsView() {
   };
 
   const handleSelectProvider = (providerId) => {
-    const currentVoiceMeta = VOICE_OPTIONS.find((v) => v.id === selectedVoice);
+    const currentVoiceMeta = allVoices.find((v) => v.id === selectedVoice);
 
     if (providerId === "kokoro" && currentVoiceMeta?.provider !== "kokoro") {
       updateAiSettings({
@@ -278,6 +331,13 @@ export default function SettingsView() {
   const handlePreviewVoice = async (e, voice) => {
     e.stopPropagation();
 
+    if (voice.isConfigured === false) {
+      setPreviewError(
+        `${voice.label} is not configured yet. Add ${voice.envVar} to .env.local or add it to ElevenLabs My Voices.`
+      );
+      return;
+    }
+
     if (previewVoiceId === voice.id && (previewPlaying || previewLoading)) {
       stopPreview();
       return;
@@ -296,12 +356,16 @@ export default function SettingsView() {
 
     try {
       const previewProvider = voice.id === "default" ? selectedTtsProvider : voice.provider;
+      const sampleText =
+        voice.region === "indian"
+          ? PREVIEW_SAMPLE_TEXT_INDIAN
+          : PREVIEW_SAMPLE_TEXT_ENGLISH;
 
       const res = await fetch("/api/voice", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          text: PREVIEW_SAMPLE_TEXT,
+          text: sampleText,
           provider: previewProvider,
           voiceId: voice.id,
         }),
@@ -376,12 +440,159 @@ export default function SettingsView() {
   };
 
   const activeStageVoice =
-    VOICE_OPTIONS.find((v) => v.id === (previewVoiceId || selectedVoice)) || VOICE_OPTIONS[0];
+    allVoices.find((v) => v.id === (previewVoiceId || selectedVoice)) || allVoices[0] || VOICE_OPTIONS[0];
   const activeStageProvider =
     TTS_PROVIDER_OPTIONS.find((p) => p.id === selectedTtsProvider) || TTS_PROVIDER_OPTIONS[0];
 
   const activeModelOption =
     AI_MODEL_OPTIONS.find((m) => m.id === selectedModel) || AI_MODEL_OPTIONS[0];
+
+  const renderVoiceCard = (voice) => {
+    const isSelected = selectedVoice === voice.id;
+    const isThisPreview = previewVoiceId === voice.id;
+    const isThisPlaying = isThisPreview && previewPlaying;
+    const isThisLoading = isThisPreview && previewLoading;
+    const isUnconfigured = voice.isConfigured === false;
+
+    return (
+      <motion.div
+        key={voice.id}
+        whileHover={{ y: isUnconfigured ? 0 : -2 }}
+        transition={SPRING_TRANSITION}
+        className={`rounded-xl p-4 border transition-colors flex flex-col justify-between gap-3.5 ${
+          isSelected
+            ? "border-[var(--accent-color)] bg-[var(--accent-color)]/[0.06]"
+            : isUnconfigured
+            ? "border-[var(--border-color)] bg-[var(--bg-card)]/25 opacity-80"
+            : "border-[var(--border-color)] bg-[var(--bg-card)]/40 hover:border-white/20"
+        }`}
+      >
+        <div>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h3 className="text-sm font-medium text-[var(--text-primary)] truncate">
+                {voice.label}
+              </h3>
+              <p className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
+                {voice.tone} · {voice.language || voice.accent}
+              </p>
+            </div>
+            <span
+              className={`px-2 py-0.5 rounded-md text-[10px] font-medium border shrink-0 ${
+                voice.provider === "elevenlabs"
+                  ? "bg-orange-500/10 border-orange-500/25 text-orange-400"
+                  : "bg-cyan-500/10 border-cyan-500/25 text-cyan-300"
+              }`}
+            >
+              {voice.engineLabel}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 mt-2">
+            <span className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-[var(--border-color)] text-[10px] font-medium text-[var(--text-secondary)]">
+              {voice.accent}
+            </span>
+            {voice.isCustom && (
+              <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-medium text-emerald-400">
+                My Voices
+              </span>
+            )}
+            {voice.syncedFromMyVoices && (
+              <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-medium text-emerald-400">
+                Synced
+              </span>
+            )}
+            {isUnconfigured && (
+              <span
+                title={voice.envVar ? `Add ${voice.envVar} in .env.local or ElevenLabs My Voices` : ""}
+                className="px-2 py-0.5 rounded-md bg-amber-500/12 border border-amber-500/25 text-[10px] font-medium text-amber-300"
+              >
+                Add Voice ID in .env.local
+              </span>
+            )}
+          </div>
+
+          <p className="text-xs text-[var(--text-muted)] mt-2.5 leading-relaxed">
+            {voice.description}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-color)]">
+          <motion.button
+            type="button"
+            whileTap={{ scale: isUnconfigured ? 1 : 0.96 }}
+            disabled={isUnconfigured}
+            title={
+              isUnconfigured
+                ? `Add ${voice.envVar} in .env.local or add ${voice.label} to ElevenLabs My Voices`
+                : voice.region === "indian"
+                ? "Preview Hindi / Hinglish sample"
+                : "Preview English sample"
+            }
+            onClick={(e) => handlePreviewVoice(e, voice)}
+            className={`flex-1 min-h-[36px] px-3 rounded-lg border text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
+              isUnconfigured
+                ? "border-[var(--border-color)] bg-white/[0.02] text-[var(--text-muted)] opacity-50 cursor-not-allowed"
+                : isThisPlaying || isThisLoading
+                ? "border-cyan-400/50 bg-cyan-500/15 text-cyan-300 cursor-pointer"
+                : "border-[var(--border-color)] bg-[var(--bg-surface)]/70 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-white/25 cursor-pointer"
+            }`}
+          >
+            {isThisLoading ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
+                <span>Loading...</span>
+              </>
+            ) : isThisPlaying ? (
+              <>
+                <span className="inline-flex items-end gap-0.5 h-3 mr-0.5" aria-hidden="true">
+                  <motion.span
+                    animate={{ height: ["35%", "100%", "45%"] }}
+                    transition={{ repeat: Infinity, duration: 0.6 }}
+                    className="w-0.5 rounded-full bg-cyan-300"
+                  />
+                  <motion.span
+                    animate={{ height: ["80%", "30%", "95%"] }}
+                    transition={{ repeat: Infinity, duration: 0.5 }}
+                    className="w-0.5 rounded-full bg-cyan-300"
+                  />
+                  <motion.span
+                    animate={{ height: ["40%", "90%", "35%"] }}
+                    transition={{ repeat: Infinity, duration: 0.7 }}
+                    className="w-0.5 rounded-full bg-cyan-300"
+                  />
+                </span>
+                <Square className="w-2.5 h-2.5 fill-current" strokeWidth={1.75} />
+                <span>Stop</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-3.5 h-3.5" strokeWidth={1.75} />
+                <span>Preview</span>
+              </>
+            )}
+          </motion.button>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: isUnconfigured && !isSelected ? 1 : 0.96 }}
+            disabled={isUnconfigured && !isSelected}
+            onClick={() => handleSelectVoice(voice)}
+            className={`min-h-[36px] px-3 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
+              isSelected
+                ? "bg-[var(--accent-color)] text-white shadow-sm cursor-pointer"
+                : isUnconfigured
+                ? "border border-[var(--border-color)] text-[var(--text-muted)] opacity-45 cursor-not-allowed"
+                : "border border-[var(--border-color)] bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-white/[0.04] cursor-pointer"
+            }`}
+          >
+            {isSelected && <Check className="w-3.5 h-3.5" strokeWidth={2} />}
+            <span>{isSelected ? "Active" : "Use voice"}</span>
+          </motion.button>
+        </div>
+      </motion.div>
+    );
+  };
 
   if (!authChecked) {
     return (
@@ -828,115 +1039,94 @@ export default function SettingsView() {
             )}
           </AnimatePresence>
 
-          {/* Voice Presets Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {VOICE_OPTIONS.map((voice) => {
-              const isSelected = selectedVoice === voice.id;
-              const isThisPreview = previewVoiceId === voice.id;
-              const isThisPlaying = isThisPreview && previewPlaying;
-              const isThisLoading = isThisPreview && previewLoading;
+          {/* Voice Region Filter Tabs */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+            <div className="inline-flex flex-wrap p-1 rounded-xl bg-[var(--bg-card)]/70 border border-[var(--border-color)] gap-1">
+              {VOICE_REGION_TABS.map((tab) => {
+                const isSelected = voiceRegion === tab.id;
+                const count =
+                  tab.id === "all"
+                    ? allVoices.length
+                    : tab.id === "indian"
+                    ? indianVoices.length
+                    : americanVoices.length;
 
-              return (
-                <motion.div
-                  key={voice.id}
-                  whileHover={{ y: -2 }}
-                  transition={SPRING_TRANSITION}
-                  className={`rounded-xl p-4 border transition-colors flex flex-col justify-between gap-3.5 ${
-                    isSelected
-                      ? "border-[var(--accent-color)] bg-[var(--accent-color)]/[0.06]"
-                      : "border-[var(--border-color)] bg-[var(--bg-card)]/40 hover:border-white/20"
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h3 className="text-sm font-medium text-[var(--text-primary)] truncate">
-                          {voice.label}
-                        </h3>
-                        <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                          {voice.tone} · {voice.accent}
-                        </p>
-                      </div>
-                      <span
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-medium border shrink-0 ${
-                          voice.provider === "elevenlabs"
-                            ? "bg-orange-500/10 border-orange-500/25 text-orange-400"
-                            : "bg-cyan-500/10 border-cyan-500/25 text-cyan-300"
-                        }`}
-                      >
-                        {voice.engineLabel}
-                      </span>
-                    </div>
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setVoiceRegion(tab.id)}
+                    className={`relative px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                      isSelected
+                        ? "text-[var(--text-primary)]"
+                        : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {isSelected && (
+                      <motion.span
+                        layoutId="voiceRegionTab"
+                        transition={SPRING_TRANSITION}
+                        className="absolute inset-0 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-color)] shadow-sm"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                    <span className="relative z-10 text-[10px] text-[var(--text-muted)] tabular-nums">
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-                    <p className="text-xs text-[var(--text-muted)] mt-2.5 leading-relaxed">
-                      {voice.description}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-color)]">
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.96 }}
-                      onClick={(e) => handlePreviewVoice(e, voice)}
-                      className={`flex-1 min-h-[36px] px-3 rounded-lg border text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                        isThisPlaying || isThisLoading
-                          ? "border-cyan-400/50 bg-cyan-500/15 text-cyan-300"
-                          : "border-[var(--border-color)] bg-[var(--bg-surface)]/70 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-white/25"
-                      }`}
-                    >
-                      {isThisLoading ? (
-                        <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
-                          <span>Loading...</span>
-                        </>
-                      ) : isThisPlaying ? (
-                        <>
-                          <span className="inline-flex items-end gap-0.5 h-3 mr-0.5" aria-hidden="true">
-                            <motion.span
-                              animate={{ height: ["35%", "100%", "45%"] }}
-                              transition={{ repeat: Infinity, duration: 0.6 }}
-                              className="w-0.5 rounded-full bg-cyan-300"
-                            />
-                            <motion.span
-                              animate={{ height: ["80%", "30%", "95%"] }}
-                              transition={{ repeat: Infinity, duration: 0.5 }}
-                              className="w-0.5 rounded-full bg-cyan-300"
-                            />
-                            <motion.span
-                              animate={{ height: ["40%", "90%", "35%"] }}
-                              transition={{ repeat: Infinity, duration: 0.7 }}
-                              className="w-0.5 rounded-full bg-cyan-300"
-                            />
-                          </span>
-                          <Square className="w-2.5 h-2.5 fill-current" strokeWidth={1.75} />
-                          <span>Stop</span>
-                        </>
-                      ) : (
-                        <>
-                          <Play className="w-3.5 h-3.5" strokeWidth={1.75} />
-                          <span>Preview</span>
-                        </>
-                      )}
-                    </motion.button>
-
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.96 }}
-                      onClick={() => handleSelectVoice(voice)}
-                      className={`min-h-[36px] px-3 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                        isSelected
-                          ? "bg-[var(--accent-color)] text-white shadow-sm"
-                          : "border border-[var(--border-color)] bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-white/[0.04]"
-                      }`}
-                    >
-                      {isSelected && <Check className="w-3.5 h-3.5" strokeWidth={2} />}
-                      <span>{isSelected ? "Active" : "Use voice"}</span>
-                    </motion.button>
-                  </div>
-                </motion.div>
-              );
-            })}
+            {providerStatus?.elevenlabs?.customVoices?.length > 0 && (
+              <span className="text-[11px] text-emerald-400 font-medium tabular-nums">
+                {providerStatus.elevenlabs.customVoices.length} synced from ElevenLabs My Voices
+              </span>
+            )}
           </div>
+
+          {/* Categorized Voice Grids */}
+          {(voiceRegion === "all" || voiceRegion === "indian") && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                    Indian Voices
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-md bg-orange-500/10 border border-orange-500/20 text-[11px] font-medium text-orange-400">
+                    Hindi / Indian English
+                  </span>
+                </div>
+                <span className="text-xs text-[var(--text-muted)] tabular-nums">
+                  {indianVoices.length} presets
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                {indianVoices.map(renderVoiceCard)}
+              </div>
+            </div>
+          )}
+
+          {(voiceRegion === "all" || voiceRegion === "american") && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                    American & Global Voices
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-md bg-white/[0.05] border border-[var(--border-color)] text-[11px] font-medium text-[var(--text-secondary)]">
+                    Studio & Kokoro ONNX
+                  </span>
+                </div>
+                <span className="text-xs text-[var(--text-muted)] tabular-nums">
+                  {americanVoices.length} voices
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                {americanVoices.map(renderVoiceCard)}
+              </div>
+            </div>
+          )}
         </section>
       </main>
     </div>

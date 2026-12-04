@@ -38,6 +38,12 @@ const GEMINI_PLACEHOLDERS = new Set([
   "your_gemini_api_key_here",
 ]);
 
+function normalizeOptionalVoiceId(val) {
+  const trimmed = String(val || "").trim();
+  if (!trimmed || /^your_.*_here$/i.test(trimmed)) return "";
+  return trimmed;
+}
+
 function validateConfig() {
   const missing = [];
 
@@ -87,6 +93,14 @@ function validateConfig() {
     },
     elevenLabs: {
       apiKey: process.env.ELEVENLABS_API_KEY.trim(),
+      indianVoices: {
+        raju: normalizeOptionalVoiceId(process.env.ELEVENLABS_VOICE_RAJU),
+        monika: normalizeOptionalVoiceId(process.env.ELEVENLABS_VOICE_MONIKA),
+        anil: normalizeOptionalVoiceId(process.env.ELEVENLABS_VOICE_ANIL),
+        pari: normalizeOptionalVoiceId(process.env.ELEVENLABS_VOICE_PARI),
+        anika: normalizeOptionalVoiceId(process.env.ELEVENLABS_VOICE_ANIKA),
+        mahi: normalizeOptionalVoiceId(process.env.ELEVENLABS_VOICE_MAHI),
+      },
     },
   };
 }

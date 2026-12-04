@@ -83,23 +83,162 @@ export const DEFAULT_TTS_PROVIDER = "auto";
 
 export const ALLOWED_TTS_PROVIDERS = ["auto", "elevenlabs", "kokoro"];
 
+export const INDIAN_VOICE_PRESETS = [
+  {
+    id: "indian_raju",
+    presetKey: "raju",
+    envVar: "ELEVENLABS_VOICE_RAJU",
+    label: "Raju",
+    tone: "Clear, Natural & Warm",
+    language: "Hindi / Indian English",
+    accent: "Indian",
+    region: "indian",
+    provider: "elevenlabs",
+    matchTokens: ["raju"],
+  },
+  {
+    id: "indian_monika",
+    presetKey: "monika",
+    envVar: "ELEVENLABS_VOICE_MONIKA",
+    label: "Monika Sogam",
+    tone: "Expressive & Conversational",
+    language: "Hindi / Indian English",
+    accent: "Indian",
+    region: "indian",
+    provider: "elevenlabs",
+    matchTokens: ["monika"],
+  },
+  {
+    id: "indian_anil",
+    presetKey: "anil",
+    envVar: "ELEVENLABS_VOICE_ANIL",
+    label: "P K Anil",
+    tone: "Clear & Neutral",
+    language: "Hindi / Indian English",
+    accent: "Indian",
+    region: "indian",
+    provider: "elevenlabs",
+    matchTokens: ["anil", "p k anil", "pk anil"],
+  },
+  {
+    id: "indian_pari",
+    presetKey: "pari",
+    envVar: "ELEVENLABS_VOICE_PARI",
+    label: "Pari M",
+    tone: "Relatable & Friendly",
+    language: "Hindi / Indian English",
+    accent: "Indian",
+    region: "indian",
+    provider: "elevenlabs",
+    matchTokens: ["pari"],
+  },
+  {
+    id: "indian_anika",
+    presetKey: "anika",
+    envVar: "ELEVENLABS_VOICE_ANIKA",
+    label: "Anika",
+    tone: "Naturally Warm",
+    language: "Hindi / Indian English",
+    accent: "Indian",
+    region: "indian",
+    provider: "elevenlabs",
+    matchTokens: ["anika"],
+  },
+  {
+    id: "indian_mahi",
+    presetKey: "mahi",
+    envVar: "ELEVENLABS_VOICE_MAHI",
+    label: "Mahi",
+    tone: "Calm & Conversational",
+    language: "Hindi / Indian English",
+    accent: "Indian",
+    region: "indian",
+    provider: "elevenlabs",
+    matchTokens: ["mahi"],
+  },
+];
+
 export const ELEVENLABS_VOICES = [
-  { id: "default", label: "ElevenLabs Default", provider: "elevenlabs" },
-  { id: "21m00Tcm4TlvDq8ikWAM", label: "Rachel (ElevenLabs)", provider: "elevenlabs" },
-  { id: "EXAVITQu4vr4xnSDxMaL", label: "Sarah (ElevenLabs)", provider: "elevenlabs" },
-  { id: "TX3LPaxmHKxFdv7VOQHJ", label: "Liam (ElevenLabs)", provider: "elevenlabs" },
-  { id: "pNInz6obpgDQGcFmaJgB", label: "Adam (ElevenLabs)", provider: "elevenlabs" },
+  {
+    id: "default",
+    label: "Default Studio Voice",
+    provider: "elevenlabs",
+    region: "american",
+    accent: "Neutral Studio",
+    language: "English",
+  },
+  {
+    id: "21m00Tcm4TlvDq8ikWAM",
+    label: "Rachel (ElevenLabs)",
+    provider: "elevenlabs",
+    region: "american",
+    accent: "American",
+    language: "English",
+  },
+  {
+    id: "EXAVITQu4vr4xnSDxMaL",
+    label: "Sarah (ElevenLabs)",
+    provider: "elevenlabs",
+    region: "american",
+    accent: "American",
+    language: "English",
+  },
+  {
+    id: "TX3LPaxmHKxFdv7VOQHJ",
+    label: "Liam (ElevenLabs)",
+    provider: "elevenlabs",
+    region: "american",
+    accent: "American",
+    language: "English",
+  },
+  {
+    id: "pNInz6obpgDQGcFmaJgB",
+    label: "Adam (ElevenLabs)",
+    provider: "elevenlabs",
+    region: "american",
+    accent: "American",
+    language: "English",
+  },
 ];
 
 export const KOKORO_VOICES = [
-  { id: "am_adam", label: "Adam (Kokoro Local)", provider: "kokoro" },
-  { id: "af_heart", label: "Heart (Kokoro Local)", provider: "kokoro" },
-  { id: "af_bella", label: "Bella (Kokoro Local)", provider: "kokoro" },
-  { id: "bm_george", label: "George (Kokoro Local)", provider: "kokoro" },
+  {
+    id: "am_adam",
+    label: "Adam (Kokoro Local)",
+    provider: "kokoro",
+    region: "american",
+    accent: "American",
+    language: "English",
+  },
+  {
+    id: "af_heart",
+    label: "Heart (Kokoro Local)",
+    provider: "kokoro",
+    region: "american",
+    accent: "American",
+    language: "English",
+  },
+  {
+    id: "af_bella",
+    label: "Bella (Kokoro Local)",
+    provider: "kokoro",
+    region: "american",
+    accent: "American",
+    language: "English",
+  },
+  {
+    id: "bm_george",
+    label: "George (Kokoro Local)",
+    provider: "kokoro",
+    region: "american",
+    accent: "British",
+    language: "English (UK)",
+  },
 ];
 
 const ELEVENLABS_VOICE_IDS = new Set(ELEVENLABS_VOICES.map((v) => v.id));
 const KOKORO_VOICE_IDS = new Set(KOKORO_VOICES.map((v) => v.id));
+const INDIAN_PRESET_MAP = new Map(INDIAN_VOICE_PRESETS.map((v) => [v.id, v]));
 
 export function validateTtsProvider(provider) {
   if (provider === undefined || provider === null || provider === "") {
@@ -117,17 +256,26 @@ export function validateTtsProvider(provider) {
 
 export function validateTtsVoice(voiceId) {
   if (voiceId === undefined || voiceId === null || voiceId === "" || voiceId === "default") {
-    return { valid: true, voiceId: null, voiceProvider: null };
+    return { valid: true, voiceId: null, voiceProvider: null, isIndianPreset: false };
   }
   if (typeof voiceId !== "string") {
-    return { valid: false, voiceId: null, voiceProvider: null };
+    return { valid: false, voiceId: null, voiceProvider: null, isIndianPreset: false };
   }
   const trimmed = voiceId.trim();
   if (ELEVENLABS_VOICE_IDS.has(trimmed)) {
-    return { valid: true, voiceId: trimmed, voiceProvider: "elevenlabs" };
+    return { valid: true, voiceId: trimmed, voiceProvider: "elevenlabs", isIndianPreset: false };
+  }
+  if (INDIAN_PRESET_MAP.has(trimmed)) {
+    return {
+      valid: true,
+      voiceId: trimmed,
+      voiceProvider: "elevenlabs",
+      isIndianPreset: true,
+      preset: INDIAN_PRESET_MAP.get(trimmed),
+    };
   }
   if (KOKORO_VOICE_IDS.has(trimmed)) {
-    return { valid: true, voiceId: trimmed, voiceProvider: "kokoro" };
+    return { valid: true, voiceId: trimmed, voiceProvider: "kokoro", isIndianPreset: false };
   }
-  return { valid: false, voiceId: null, voiceProvider: null };
+  return { valid: false, voiceId: null, voiceProvider: null, isIndianPreset: false };
 }

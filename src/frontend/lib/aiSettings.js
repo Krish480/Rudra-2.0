@@ -10,6 +10,7 @@ const STORAGE_KEYS = {
 };
 
 const SETTINGS_EVENT = "rudra-ai-settings-change";
+const CUSTOM_VOICE_ID_REGEX = /^[a-zA-Z0-9_-]{10,64}$/;
 
 export const DEFAULT_AI_SETTINGS = {
   selectedModel: "openrouter/free",
@@ -108,12 +109,101 @@ export const TTS_PROVIDER_OPTIONS = [
 ];
 
 export const VOICE_OPTIONS = [
+  // Indian Voices
+  {
+    id: "indian_raju",
+    presetKey: "raju",
+    envVar: "ELEVENLABS_VOICE_RAJU",
+    matchTokens: ["raju"],
+    label: "Raju",
+    provider: "elevenlabs",
+    engineLabel: "ElevenLabs Neural",
+    region: "indian",
+    accent: "Indian",
+    language: "Hindi / Indian English",
+    tone: "Clear, Natural & Warm",
+    description: "Warm Hindi and Indian English delivery crafted for natural daily dialogue.",
+  },
+  {
+    id: "indian_monika",
+    presetKey: "monika",
+    envVar: "ELEVENLABS_VOICE_MONIKA",
+    matchTokens: ["monika"],
+    label: "Monika Sogam",
+    provider: "elevenlabs",
+    engineLabel: "ElevenLabs Neural",
+    region: "indian",
+    accent: "Indian",
+    language: "Hindi / Indian English",
+    tone: "Expressive & Conversational",
+    description: "Lively, expressive conversational cadence suited for interactive voice sessions.",
+  },
+  {
+    id: "indian_anil",
+    presetKey: "anil",
+    envVar: "ELEVENLABS_VOICE_ANIL",
+    matchTokens: ["anil", "p k anil", "pk anil"],
+    label: "P K Anil",
+    provider: "elevenlabs",
+    engineLabel: "ElevenLabs Neural",
+    region: "indian",
+    accent: "Indian",
+    language: "Hindi / Indian English",
+    tone: "Clear & Neutral",
+    description: "Composed, articulate diction tailored for technical explanations and briefings.",
+  },
+  {
+    id: "indian_pari",
+    presetKey: "pari",
+    envVar: "ELEVENLABS_VOICE_PARI",
+    matchTokens: ["pari"],
+    label: "Pari M",
+    provider: "elevenlabs",
+    engineLabel: "ElevenLabs Neural",
+    region: "indian",
+    accent: "Indian",
+    language: "Hindi / Indian English",
+    tone: "Relatable & Friendly",
+    description: "Friendly, relatable Hindi and Hinglish voice with smooth pacing.",
+  },
+  {
+    id: "indian_anika",
+    presetKey: "anika",
+    envVar: "ELEVENLABS_VOICE_ANIKA",
+    matchTokens: ["anika"],
+    label: "Anika",
+    provider: "elevenlabs",
+    engineLabel: "ElevenLabs Neural",
+    region: "indian",
+    accent: "Indian",
+    language: "Hindi / Indian English",
+    tone: "Naturally Warm",
+    description: "Soft, engaging neural tone with natural warmth for calm guidance.",
+  },
+  {
+    id: "indian_mahi",
+    presetKey: "mahi",
+    envVar: "ELEVENLABS_VOICE_MAHI",
+    matchTokens: ["mahi"],
+    label: "Mahi",
+    provider: "elevenlabs",
+    engineLabel: "ElevenLabs Neural",
+    region: "indian",
+    accent: "Indian",
+    language: "Hindi / Indian English",
+    tone: "Calm & Conversational",
+    description: "Steady and relaxed conversational timbre across Hindi and English.",
+  },
+
+  // American & Global Voices
   {
     id: "default",
     label: "Default Studio Voice",
     provider: "elevenlabs",
     engineLabel: "ElevenLabs Neural",
+    region: "american",
     accent: "Neutral Studio",
+    language: "English",
     tone: "Balanced, articulate",
     description: "Rudra's primary studio preset configured for crisp daily conversation.",
   },
@@ -122,7 +212,9 @@ export const VOICE_OPTIONS = [
     label: "Rachel",
     provider: "elevenlabs",
     engineLabel: "ElevenLabs Neural",
+    region: "american",
     accent: "American",
+    language: "English",
     tone: "Calm, narrative",
     description: "Warm, composed delivery suited for thoughtful walkthroughs and reading.",
   },
@@ -131,7 +223,9 @@ export const VOICE_OPTIONS = [
     label: "Sarah",
     provider: "elevenlabs",
     engineLabel: "ElevenLabs Neural",
+    region: "american",
     accent: "American",
+    language: "English",
     tone: "Soft, conversational",
     description: "Natural, approachable tone ideal for casual dialogue and brainstorming.",
   },
@@ -140,7 +234,9 @@ export const VOICE_OPTIONS = [
     label: "Liam",
     provider: "elevenlabs",
     engineLabel: "ElevenLabs Neural",
+    region: "american",
     accent: "American",
+    language: "English",
     tone: "Focused, crisp",
     description: "Direct and articulate baritone voice tuned for technical briefings.",
   },
@@ -149,7 +245,9 @@ export const VOICE_OPTIONS = [
     label: "Adam",
     provider: "elevenlabs",
     engineLabel: "ElevenLabs Neural",
+    region: "american",
     accent: "American",
+    language: "English",
     tone: "Deep, authoritative",
     description: "Resonant studio voice with clear diction for structured explanations.",
   },
@@ -158,7 +256,9 @@ export const VOICE_OPTIONS = [
     label: "Adam",
     provider: "kokoro",
     engineLabel: "Kokoro ONNX",
+    region: "american",
     accent: "American",
+    language: "English",
     tone: "Warm, grounded",
     description: "Steady male neural timbre running cleanly on local ONNX inference.",
   },
@@ -167,7 +267,9 @@ export const VOICE_OPTIONS = [
     label: "Heart",
     provider: "kokoro",
     engineLabel: "Kokoro ONNX",
+    region: "american",
     accent: "American",
+    language: "English",
     tone: "Expressive, bright",
     description: "Signature high-clarity Kokoro voice with natural phrasing.",
   },
@@ -176,7 +278,9 @@ export const VOICE_OPTIONS = [
     label: "Bella",
     provider: "kokoro",
     engineLabel: "Kokoro ONNX",
+    region: "american",
     accent: "American",
+    language: "English",
     tone: "Clear, lively",
     description: "Upbeat and crisp neural cadence for interactive Q&A.",
   },
@@ -185,7 +289,9 @@ export const VOICE_OPTIONS = [
     label: "George",
     provider: "kokoro",
     engineLabel: "Kokoro ONNX",
+    region: "american",
     accent: "British",
+    language: "English (UK)",
     tone: "Measured, classic",
     description: "Composed British studio timbre for calm, deliberate responses.",
   },
@@ -194,6 +300,11 @@ export const VOICE_OPTIONS = [
 const MODEL_ID_SET = new Set(AI_MODEL_OPTIONS.map((item) => item.id));
 const PROVIDER_ID_SET = new Set(TTS_PROVIDER_OPTIONS.map((item) => item.id));
 const VOICE_ID_SET = new Set(VOICE_OPTIONS.map((item) => item.id));
+
+function isValidVoiceSelection(candidate) {
+  if (typeof candidate !== "string" || !candidate.trim()) return false;
+  return VOICE_ID_SET.has(candidate) || CUSTOM_VOICE_ID_REGEX.test(candidate);
+}
 
 function sanitizeSettings(candidate) {
   const modelCandidate = candidate?.selectedModel ?? candidate?.model;
@@ -206,7 +317,7 @@ function sanitizeSettings(candidate) {
   const selectedTtsProvider = PROVIDER_ID_SET.has(providerCandidate)
     ? providerCandidate
     : DEFAULT_AI_SETTINGS.selectedTtsProvider;
-  const selectedVoice = VOICE_ID_SET.has(voiceCandidate)
+  const selectedVoice = isValidVoiceSelection(voiceCandidate)
     ? voiceCandidate
     : DEFAULT_AI_SETTINGS.selectedVoice;
 

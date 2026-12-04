@@ -7,13 +7,21 @@ if (typeof window !== "undefined") {
   throw new Error("[Config Error] TTS Provider must only be accessed on the server side.");
 }
 
+import config from "@backend/config/env";
 import { generateElevenLabsSpeech } from "@backend/services/tts/providers/elevenLabsProvider";
 import { generateKokoroSpeech } from "@backend/services/tts/providers/kokoroProvider";
 import { TTSError } from "@backend/services/tts/ttsError";
 import { validateTtsProvider, validateTtsVoice } from "@backend/config/allowlists";
+import {
+  getAllowedElevenLabsVoiceIds,
+  getUserElevenLabsVoices,
+  resolveIndianPresetVoiceId,
+} from "@backend/services/tts/elevenLabsVoices";
 import { logger } from "@backend/utils/logger";
 
 export { TTSError };
+
+const CUSTOM_VOICE_ID_PATTERN = /^[a-zA-Z0-9_-]{10,64}$/;
 
 function buildFallbackMetadata(primaryError) {
   if (primaryError.code === "quota_exceeded" || primaryError.code === "insufficient_credits") {
@@ -32,6 +40,61 @@ function buildFallbackMetadata(primaryError) {
     fallbackCode: "ELEVENLABS_FALLBACK",
     fallbackNotice: "ElevenLabs unavailable — switched to Kokoro voice.",
   };
+}
+
+/**
+ * Validates and resolves static allowlisted IDs, Indian `.env` / My Voices presets,
+ * or custom synced ElevenLabs My Voices IDs.
+ */
+async function resolveRequestedVoice(voiceId, provider) {
+  const staticCheck = validateTtsVoice(voiceId);
+
+  if (staticCheck.valid) {
+    if (staticCheck.isIndianPreset && staticCheck.preset) {
+      const envDirect = config.elevenLabs.indianVoices?.[staticCheck.preset.presetKey];
+      if (envDirect) {
+        return { voiceId: envDirect, voiceProvider: "elevenlabs" };
+      }
+
+      const customVoices = await getUserElevenLabsVoices();
+      const matchedId = resolveIndianPresetVoiceId(staticCheck.voiceId, customVoices);
+      if (matchedId) {
+        return { voiceId: matchedId, voiceProvider: "elevenlabs" };
+      }
+
+      throw new TTSError({
+        provider: "elevenlabs",
+        code: "VOICE_NOT_CONFIGURED",
+        status: 400,
+        retryable: false,
+        fallbackEligible: false,
+        message: `${staticCheck.preset.label} voice ID is not configured yet. Add ${staticCheck.preset.envVar} in .env.local or add it to ElevenLabs My Voices.`,
+      });
+    }
+
+    return {
+      voiceId: staticCheck.voiceId,
+      voiceProvider: staticCheck.voiceProvider,
+    };
+  }
+
+  // Check synced ElevenLabs "My Voices" or explicit Indian env IDs if format is safe
+  const trimmed = typeof voiceId === "string" ? voiceId.trim() : "";
+  if (CUSTOM_VOICE_ID_PATTERN.test(trimmed)) {
+    const allowedIds = await getAllowedElevenLabsVoiceIds();
+    if (allowedIds.includes(trimmed)) {
+      return { voiceId: trimmed, voiceProvider: "elevenlabs" };
+    }
+  }
+
+  throw new TTSError({
+    provider,
+    code: "invalid_voice",
+    status: 400,
+    retryable: false,
+    fallbackEligible: false,
+    message: "Unsupported voice ID selected.",
+  });
 }
 
 /**
@@ -62,23 +125,15 @@ export async function generateSpeech({ text, voiceId, provider, adapters = {} })
     });
   }
 
-  const voiceCheck = validateTtsVoice(voiceId);
-  if (!voiceCheck.valid) {
-    throw new TTSError({
-      provider: providerCheck.provider,
-      code: "invalid_voice",
-      status: 400,
-      retryable: false,
-      fallbackEligible: false,
-      message: "Unsupported voice ID selected.",
-    });
-  }
+  const resolvedVoice = await resolveRequestedVoice(voiceId, providerCheck.provider);
 
   const elevenLabsFn = adapters.elevenLabs || generateElevenLabsSpeech;
   const kokoroFn = adapters.kokoro || generateKokoroSpeech;
 
-  const elevenLabsVoice = voiceCheck.voiceProvider === "elevenlabs" ? voiceCheck.voiceId : undefined;
-  const kokoroVoice = voiceCheck.voiceProvider === "kokoro" ? voiceCheck.voiceId : undefined;
+  const elevenLabsVoice =
+    resolvedVoice.voiceProvider === "elevenlabs" ? resolvedVoice.voiceId : undefined;
+  const kokoroVoice =
+    resolvedVoice.voiceProvider === "kokoro" ? resolvedVoice.voiceId : undefined;
 
   if (providerCheck.provider === "kokoro") {
     return await kokoroFn({ text, voiceId: kokoroVoice });

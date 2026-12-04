@@ -2,6 +2,14 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { pcmToWav } from "@backend/services/tts/wav";
 import { generateSpeech, TTSError } from "@backend/services/tts/ttsProvider";
+import {
+  INDIAN_VOICE_PRESETS,
+  validateTtsVoice,
+} from "@backend/config/allowlists";
+import {
+  inferVoiceRegion,
+  resolveIndianPresetVoiceId,
+} from "@backend/services/tts/elevenLabsVoices";
 
 describe("wav encoder", () => {
   it("writes a valid 44-byte RIFF/WAVE PCM header and Int16 payload", () => {
@@ -126,6 +134,23 @@ describe("ttsProvider orchestrator", () => {
     assert.equal(result.provider, "kokoro");
     assert.equal(result.fallbackCode, "ELEVENLABS_QUOTA_EXCEEDED");
     assert.match(result.fallbackNotice, /ElevenLabs token limit reached/);
+  });
+
+  it("supports Indian voice presets and custom My Voices region/preset resolution", () => {
+    assert.equal(INDIAN_VOICE_PRESETS.length, 6);
+    const rajuCheck = validateTtsVoice("indian_raju");
+    assert.equal(rajuCheck.valid, true);
+    assert.equal(rajuCheck.isIndianPreset, true);
+    assert.equal(rajuCheck.preset.envVar, "ELEVENLABS_VOICE_RAJU");
+
+    const customVoices = [
+      { id: "voice1234567890", name: "Raju - Clear, Natural & Warm", labels: { accent: "indian" } },
+      { id: "voice0987654321", name: "Studio Narrator", labels: { accent: "american" } },
+    ];
+
+    assert.equal(inferVoiceRegion(customVoices[0]), "indian");
+    assert.equal(inferVoiceRegion(customVoices[1]), "american");
+    assert.equal(resolveIndianPresetVoiceId("indian_raju", customVoices), "voice1234567890");
   });
 
   it("does NOT fall back to Kokoro on 401/403 non-fallback-eligible errors", async () => {

@@ -3,6 +3,10 @@ import config from "@backend/config/env";
 import { requireAuthenticatedUser } from "@backend/middleware/auth";
 import { logger } from "@backend/utils/logger";
 import { getKokoroHealth } from "@backend/services/tts/providers/kokoroProvider";
+import {
+  getConfiguredIndianPresetMap,
+  getUserElevenLabsVoices,
+} from "@backend/services/tts/elevenLabsVoices";
 import { verifyGeminiStatus } from "@backend/services/ai/geminiClient";
 
 const STATUS_CACHE_TTL_MS = 60 * 1000;
@@ -33,7 +37,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 4000) {
   }
 }
 
-async function checkElevenLabsStatus() {
+async function checkElevenLabsStatus({ forceRefresh = false } = {}) {
   const apiKey = config.elevenLabs.apiKey;
   if (PLACEHOLDER_KEYS.has(apiKey)) {
     return {
@@ -42,13 +46,20 @@ async function checkElevenLabsStatus() {
       characterCount: null,
       characterLimit: null,
       remainingCharacters: null,
+      customVoices: [],
+      configuredPresets: getConfiguredIndianPresetMap([]),
     };
   }
 
   try {
-    const res = await fetchWithTimeout("https://api.elevenlabs.io/v1/user/subscription", {
-      headers: { "xi-api-key": apiKey },
-    });
+    const [res, customVoices] = await Promise.all([
+      fetchWithTimeout("https://api.elevenlabs.io/v1/user/subscription", {
+        headers: { "xi-api-key": apiKey },
+      }),
+      getUserElevenLabsVoices({ forceRefresh }),
+    ]);
+
+    const configuredPresets = getConfiguredIndianPresetMap(customVoices);
 
     if (res.ok) {
       const data = await res.json().catch(() => ({}));
@@ -63,6 +74,8 @@ async function checkElevenLabsStatus() {
         characterLimit,
         remainingCharacters,
         tier: data?.tier || null,
+        customVoices,
+        configuredPresets,
       };
     }
 
@@ -74,6 +87,8 @@ async function checkElevenLabsStatus() {
         characterCount: null,
         characterLimit: null,
         remainingCharacters: 0,
+        customVoices,
+        configuredPresets,
       };
     }
 
@@ -84,6 +99,8 @@ async function checkElevenLabsStatus() {
         characterCount: null,
         characterLimit: null,
         remainingCharacters: null,
+        customVoices,
+        configuredPresets,
       };
     }
 
@@ -94,6 +111,8 @@ async function checkElevenLabsStatus() {
       characterLimit: null,
       remainingCharacters: null,
       detail: `Status ${res.status}`,
+      customVoices,
+      configuredPresets,
     };
   } catch (err) {
     return {
@@ -103,6 +122,8 @@ async function checkElevenLabsStatus() {
       characterLimit: null,
       remainingCharacters: null,
       detail: err.message || "Network check timed out",
+      customVoices: [],
+      configuredPresets: getConfiguredIndianPresetMap([]),
     };
   }
 }
@@ -197,7 +218,7 @@ export async function GET(req) {
     }
 
     const [elevenlabs, openrouter, gemini] = await Promise.all([
-      checkElevenLabsStatus(),
+      checkElevenLabsStatus({ forceRefresh }),
       checkOpenRouterStatus(),
       verifyGeminiStatus({ forceRefresh }),
     ]);
@@ -209,6 +230,12 @@ export async function GET(req) {
       kokoro,
       openrouter,
       gemini,
+      providers: {
+        elevenlabs,
+        kokoro,
+        openrouter,
+        gemini,
+      },
     };
 
     cache.payload = payload;
