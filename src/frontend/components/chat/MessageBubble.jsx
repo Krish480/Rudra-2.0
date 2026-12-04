@@ -8,7 +8,7 @@ import { getAiSettings } from "@frontend/lib/aiSettings";
 let activeAudio = null;
 let stopActiveAudio = null;
 
-const MessageBubble = ({ role, content, isStreaming = false }) => {
+const MessageBubble = ({ role, content, isStreaming = false, onVoiceNotice }) => {
   const [audioState, setAudioState] = useState("idle"); // "idle" | "loading" | "playing"
   const [voiceError, setVoiceError] = useState("");
   const [copied, setCopied] = useState(false);
@@ -80,7 +80,20 @@ const MessageBubble = ({ role, content, isStreaming = false }) => {
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.message || "Voice generation failed.");
+        const msg = errorData.message || "Voice generation failed.";
+        if (
+          errorData.code === "ELEVENLABS_QUOTA_EXCEEDED" ||
+          errorData.code === "ELEVENLABS_RATE_LIMITED" ||
+          errorData.code === "ALL_TTS_FAILED"
+        ) {
+          onVoiceNotice?.(msg);
+        }
+        throw new Error(msg);
+      }
+
+      const fallbackNotice = res.headers.get("x-tts-fallback-notice");
+      if (fallbackNotice) {
+        onVoiceNotice?.(fallbackNotice);
       }
 
       const contentType = res.headers.get("content-type") || "audio/mpeg";

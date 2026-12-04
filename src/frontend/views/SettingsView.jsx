@@ -6,14 +6,17 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "motion/react";
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   AudioLines,
   Check,
   ChevronRight,
   Cpu,
+  Globe,
   Loader2,
   Palette,
   Play,
+  RefreshCw,
   SlidersHorizontal,
   Sparkles,
   Square,
@@ -42,6 +45,44 @@ function formatDuration(seconds) {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
+function getModelHealthBadge(model, providerStatus) {
+  if (!providerStatus) {
+    return model.webSearch
+      ? { label: "Live Web Search", tone: "emerald" }
+      : { label: "Checking...", tone: "muted" };
+  }
+
+  if (model.providerId === "gemini") {
+    const g = providerStatus.gemini;
+    if (!g?.configured || g.status === "not_configured") {
+      return { label: "API Key Missing", tone: "amber" };
+    }
+    return { label: "Live Web Search", tone: "emerald" };
+  }
+
+  const or = providerStatus.openrouter;
+  if (!or?.configured || or.status === "not_configured") {
+    return { label: "API Key Missing", tone: "amber" };
+  }
+  if (or.status === "quota_exceeded") {
+    return { label: "Quota Exceeded", tone: "red" };
+  }
+  if (or.status === "invalid_key") {
+    return { label: "Invalid Key", tone: "red" };
+  }
+  if (or.status === "ok") {
+    return { label: "Ready", tone: "emerald" };
+  }
+  return { label: "Unreachable", tone: "amber" };
+}
+
+const BADGE_TONE_CLASSES = {
+  emerald: "bg-emerald-500/12 border-emerald-500/25 text-emerald-400",
+  amber: "bg-amber-500/12 border-amber-500/25 text-amber-300",
+  red: "bg-red-500/12 border-red-500/30 text-red-400",
+  muted: "bg-white/[0.05] border-[var(--border-color)] text-[var(--text-muted)]",
+};
+
 export default function SettingsView() {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
@@ -50,11 +91,16 @@ export default function SettingsView() {
   const [user, setUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
 
+  // Live provider health & quota state
+  const [providerStatus, setProviderStatus] = useState(null);
+  const [statusLoading, setStatusLoading] = useState(false);
+
   // Voice preview state
   const [previewVoiceId, setPreviewVoiceId] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [previewError, setPreviewError] = useState("");
+  const [previewNotice, setPreviewNotice] = useState("");
   const [previewProgress, setPreviewProgress] = useState(0);
   const [previewDurationLabel, setPreviewDurationLabel] = useState("");
   const [analyserNode, setAnalyserNode] = useState(null);
@@ -93,6 +139,23 @@ export default function SettingsView() {
     }
   }, []);
 
+  const fetchProviderStatus = useCallback(async (forceRefresh = false) => {
+    try {
+      setStatusLoading(true);
+      const res = await fetch(
+        forceRefresh ? "/api/providers/status?refresh=1" : "/api/providers/status"
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (isMountedRef.current) setProviderStatus(data);
+      }
+    } catch {
+      /* keep non-blocking */
+    } finally {
+      if (isMountedRef.current) setStatusLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     isMountedRef.current = true;
 
@@ -101,7 +164,10 @@ export default function SettingsView() {
         const res = await fetch("/api/auth/me");
         if (res.ok) {
           const data = await res.json();
-          if (isMountedRef.current) setUser(data);
+          if (isMountedRef.current) {
+            setUser(data);
+            fetchProviderStatus(false);
+          }
         } else {
           router.push("/login");
         }
@@ -138,7 +204,7 @@ export default function SettingsView() {
         audioCtxRef.current = null;
       }
     };
-  }, [router, stopPreview]);
+  }, [router, stopPreview, fetchProviderStatus]);
 
   const ensureAudioGraph = useCallback((audioEl) => {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -183,6 +249,7 @@ export default function SettingsView() {
 
     stopPreview();
     setPreviewError("");
+    setPreviewNotice("");
     setPreviewVoiceId(voice.id);
     setPreviewLoading(true);
     setPreviewProgress(0);
@@ -208,6 +275,11 @@ export default function SettingsView() {
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.message || "Failed to generate voice preview.");
+      }
+
+      const fallbackNotice = res.headers.get("x-tts-fallback-notice");
+      if (fallbackNotice && isMountedRef.current) {
+        setPreviewNotice(fallbackNotice);
       }
 
       const contentType = res.headers.get("content-type") || "audio/mpeg";
@@ -329,7 +401,7 @@ export default function SettingsView() {
         </div>
       </header>
 
-      <main className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pt-8 space-y-8">
+      <main className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pt-22 space-y-8">
         {/* Page Title & Quick Summary */}
         <motion.div
           initial={{ opacity: 0, y: 8 }}
@@ -478,18 +550,31 @@ export default function SettingsView() {
                   <span>Intelligence & Model Routing</span>
                 </h2>
                 <p className="text-xs text-[var(--text-muted)] mt-1">
-                  Select your preferred OpenRouter model preset for streaming replies.
+                  Choose Gemini for live Google Search grounding or OpenRouter free models with auto-fallback.
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.04] border border-[var(--border-color)] text-[11px] font-medium text-[var(--text-muted)] shrink-0">
-                <Sparkles className="w-3 h-3 text-[var(--accent-color)]" strokeWidth={1.75} />
-                <span>SSE Stream</span>
-              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => fetchProviderStatus(true)}
+                  disabled={statusLoading}
+                  title="Refresh live provider status & quotas"
+                  aria-label="Refresh provider status"
+                  className="p-1.5 rounded-lg bg-white/[0.04] border border-[var(--border-color)] hover:border-white/25 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${statusLoading ? "animate-spin" : ""}`} strokeWidth={1.75} />
+                </button>
+                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.04] border border-[var(--border-color)] text-[11px] font-medium text-[var(--text-muted)]">
+                  <Sparkles className="w-3 h-3 text-[var(--accent-color)]" strokeWidth={1.75} />
+                  <span>SSE Stream</span>
+                </span>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {AI_MODEL_OPTIONS.map((model) => {
                 const isSelected = selectedModel === model.id;
+                const health = getModelHealthBadge(model, providerStatus);
                 return (
                   <motion.button
                     key={model.id}
@@ -523,8 +608,15 @@ export default function SettingsView() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                        <span className="px-2 py-0.5 rounded-md bg-white/[0.05] border border-[var(--border-color)] text-[11px] font-medium text-[var(--accent-color)]">
-                          {model.badge}
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium ${
+                            BADGE_TONE_CLASSES[health.tone]
+                          }`}
+                        >
+                          {model.webSearch && health.tone === "emerald" && (
+                            <Globe className="w-3 h-3" strokeWidth={1.75} />
+                          )}
+                          <span>{health.label}</span>
                         </span>
                         <span className="text-[11px] text-[var(--text-muted)]">{model.provider}</span>
                       </div>
@@ -587,6 +679,76 @@ export default function SettingsView() {
             </div>
           </div>
 
+          {/* Live Voice Quota & Engine Health Row */}
+          {providerStatus && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* ElevenLabs Quota Card */}
+              <div className="p-3.5 rounded-xl bg-[var(--bg-card)]/45 border border-[var(--border-color)] flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-[var(--text-primary)]">
+                    ElevenLabs Neural Quota
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)] mt-0.5 tabular-nums">
+                    {providerStatus.elevenlabs?.characterLimit > 0
+                      ? `${Number(providerStatus.elevenlabs.remainingCharacters ?? 0).toLocaleString()} / ${Number(
+                          providerStatus.elevenlabs.characterLimit
+                        ).toLocaleString()} chars left`
+                      : providerStatus.elevenlabs?.status === "invalid_key"
+                      ? "Check ELEVENLABS_API_KEY in .env.local"
+                      : providerStatus.elevenlabs?.status === "not_configured"
+                      ? "API key not configured"
+                      : providerStatus.elevenlabs?.detail || "Status check pending"}
+                  </div>
+                </div>
+                <span
+                  className={`px-2.5 py-1 rounded-md border text-[11px] font-medium shrink-0 ${
+                    providerStatus.elevenlabs?.status === "quota_exceeded" ||
+                    (providerStatus.elevenlabs?.characterLimit > 0 &&
+                      providerStatus.elevenlabs?.remainingCharacters <= 0) ||
+                    providerStatus.elevenlabs?.status === "invalid_key"
+                      ? BADGE_TONE_CLASSES.red
+                      : providerStatus.elevenlabs?.status === "ok"
+                      ? BADGE_TONE_CLASSES.emerald
+                      : BADGE_TONE_CLASSES.amber
+                  }`}
+                >
+                  {providerStatus.elevenlabs?.status === "quota_exceeded" ||
+                  (providerStatus.elevenlabs?.characterLimit > 0 &&
+                    providerStatus.elevenlabs?.remainingCharacters <= 0)
+                    ? "Quota Exceeded"
+                    : providerStatus.elevenlabs?.status === "invalid_key"
+                    ? "Invalid Key"
+                    : providerStatus.elevenlabs?.status === "ok"
+                    ? "Ready"
+                    : providerStatus.elevenlabs?.status === "not_configured"
+                    ? "API Key Missing"
+                    : "Unreachable"}
+                </span>
+              </div>
+
+              {/* Kokoro ONNX Health Card */}
+              <div className="p-3.5 rounded-xl bg-[var(--bg-card)]/45 border border-[var(--border-color)] flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-[var(--text-primary)]">
+                    Kokoro Local ONNX
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
+                    {providerStatus.kokoro?.detail || "Local neural TTS runtime"}
+                  </div>
+                </div>
+                <span
+                  className={`px-2.5 py-1 rounded-md border text-[11px] font-medium shrink-0 ${
+                    providerStatus.kokoro?.status === "ok"
+                      ? BADGE_TONE_CLASSES.emerald
+                      : BADGE_TONE_CLASSES.red
+                  }`}
+                >
+                  {providerStatus.kokoro?.status === "ok" ? "Ready" : "Missing Dependency"}
+                </span>
+              </div>
+            </div>
+          )}
+
           {/* Live 60fps Canvas Visualizer Stage */}
           <VoicePreviewVisualizer
             voiceName={activeStageVoice.label}
@@ -604,6 +766,18 @@ export default function SettingsView() {
           />
 
           <AnimatePresence>
+            {previewNotice && (
+              <motion.div
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                role="status"
+                className="p-3 rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-300 text-xs font-medium flex items-center gap-2"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" strokeWidth={1.75} />
+                <span>{previewNotice}</span>
+              </motion.div>
+            )}
             {previewError && (
               <motion.div
                 initial={{ opacity: 0, y: -4 }}

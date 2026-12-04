@@ -22,6 +22,7 @@ export default function ChatView() {
   const [isChatLoading, setIsChatLoading] = useState(false);
   const [isCreatingChat, setIsCreatingChat] = useState(false);
   const [error, setError] = useState(null);
+  const [warningNotice, setWarningNotice] = useState(null);
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isAuthChecked, setIsAuthChecked] = useState(false);
@@ -245,6 +246,7 @@ export default function ChatView() {
       return;
     }
     setError(null);
+    setWarningNotice(null);
 
     if (chatAbortControllerRef.current) {
       chatAbortControllerRef.current.abort();
@@ -386,6 +388,10 @@ export default function ChatView() {
               throw new Error(eventData.error);
             }
 
+            if (eventData.fallbackNotice) {
+              setWarningNotice(eventData.fallbackNotice);
+            }
+
             if (typeof eventData.replace === "string") {
               streamedText = eventData.replace;
               upsertStreamingBubble(streamedText, true);
@@ -397,6 +403,9 @@ export default function ChatView() {
             if (eventData.done) {
               if (hasInsertedBubble) {
                 upsertStreamingBubble(streamedText, false);
+              }
+              if (eventData.fallbackNotice) {
+                setWarningNotice(eventData.fallbackNotice);
               }
               if (eventData.title) {
                 setConversations((prev) =>
@@ -434,6 +443,10 @@ export default function ChatView() {
         setConversations((prev) =>
           prev.map((c) => (c.id === conversationId ? { ...c, title: data.title } : c))
         );
+      }
+
+      if (data.fallbackNotice) {
+        setWarningNotice(data.fallbackNotice);
       }
 
       // If this is a Presence Mode message, surface the reply
@@ -548,6 +561,7 @@ export default function ChatView() {
           loading={isAiResponding}
           isChatLoading={isChatLoading}
           onQuickAction={setMessage}
+          onVoiceNotice={setWarningNotice}
           user={currentUser}
         />
 
@@ -558,6 +572,8 @@ export default function ChatView() {
           loading={isAiResponding}
           error={error}
           setError={setError}
+          warningNotice={warningNotice}
+          onDismissWarning={() => setWarningNotice(null)}
           onActivatePresence={openPresence}
           showScrollBottom={showScrollBottom}
           onScrollToBottom={handleScrollToBottom}

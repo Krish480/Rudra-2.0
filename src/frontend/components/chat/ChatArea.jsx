@@ -41,6 +41,7 @@ export default function ChatArea({
   loading,
   isChatLoading,
   onQuickAction,
+  onVoiceNotice,
   user,
 }) {
   const scrollRef = useRef(null);
@@ -208,6 +209,7 @@ export default function ChatArea({
             role={msg.role}
             content={msg.content}
             isStreaming={Boolean(msg.isStreaming)}
+            onVoiceNotice={onVoiceNotice}
           />
         ))}
 

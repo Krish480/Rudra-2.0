@@ -55,10 +55,18 @@ export async function POST(req) {
       });
 
       if (!result.ok) {
-        return NextResponse.json({ message: result.message }, { status: result.status });
+        return NextResponse.json(
+          { message: result.message, code: result.code },
+          { status: result.status }
+        );
       }
 
-      return NextResponse.json({ reply: result.reply, title: result.title });
+      return NextResponse.json({
+        reply: result.reply,
+        title: result.title,
+        model: result.model,
+        fallbackNotice: result.fallbackNotice || null,
+      });
     }
 
     // Standard chat mode uses Server-Sent Events (SSE) token streaming
@@ -72,7 +80,10 @@ export async function POST(req) {
     });
 
     if (!streamResult.ok) {
-      return NextResponse.json({ message: streamResult.message }, { status: streamResult.status });
+      return NextResponse.json(
+        { message: streamResult.message, code: streamResult.code },
+        { status: streamResult.status }
+      );
     }
 
     return new Response(streamResult.stream, {

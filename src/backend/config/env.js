@@ -33,6 +33,11 @@ const GOOGLE_PLACEHOLDERS = new Set([
   "your_google_client_secret_here",
 ]);
 
+const GEMINI_PLACEHOLDERS = new Set([
+  "",
+  "your_gemini_api_key_here",
+]);
+
 function validateConfig() {
   const missing = [];
 
@@ -74,6 +79,9 @@ function validateConfig() {
       clientId: (process.env.GOOGLE_CLIENT_ID || "").trim(),
       clientSecret: (process.env.GOOGLE_CLIENT_SECRET || "").trim(),
     },
+    gemini: {
+      apiKey: (process.env.GEMINI_API_KEY || "").trim(),
+    },
     openRouter: {
       apiKey: process.env.OPENROUTER_API_KEY.trim(),
     },
@@ -95,6 +103,13 @@ export function isGoogleAuthConfigured() {
     !GOOGLE_PLACEHOLDERS.has(clientId) &&
     !GOOGLE_PLACEHOLDERS.has(clientSecret)
   );
+}
+
+/**
+ * Returns true when optional direct Google Gemini API credentials are configured.
+ */
+export function isGeminiConfigured() {
+  return !GEMINI_PLACEHOLDERS.has(config.gemini.apiKey);
 }
 
 export default config;

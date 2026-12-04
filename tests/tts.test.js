@@ -97,7 +97,35 @@ describe("ttsProvider orchestrator", () => {
       assert.equal(result.provider, "kokoro");
       assert.equal(result.contentType, "audio/wav");
       assert.equal(result.selectedVoice, "af_heart");
+      assert.equal(typeof result.fallbackNotice, "string");
     }
+  });
+
+  it("sets ELEVENLABS_QUOTA_EXCEEDED fallbackCode when ElevenLabs hits quota and Kokoro succeeds", async () => {
+    const fakeWav = new Uint8Array([82, 73, 70, 70]).buffer;
+    const result = await generateSpeech({
+      text: "Quota fallback test",
+      adapters: {
+        elevenLabs: async () => {
+          throw new TTSError({
+            provider: "elevenlabs",
+            code: "quota_exceeded",
+            status: 402,
+            fallbackEligible: true,
+            message: "Quota exceeded",
+          });
+        },
+        kokoro: async () => ({
+          audioBuffer: fakeWav,
+          contentType: "audio/wav",
+          provider: "kokoro",
+        }),
+      },
+    });
+
+    assert.equal(result.provider, "kokoro");
+    assert.equal(result.fallbackCode, "ELEVENLABS_QUOTA_EXCEEDED");
+    assert.match(result.fallbackNotice, /ElevenLabs token limit reached/);
   });
 
   it("does NOT fall back to Kokoro on 401/403 non-fallback-eligible errors", async () => {

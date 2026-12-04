@@ -7,34 +7,60 @@ export const DEFAULT_AI_MODEL = "openrouter/free";
 
 export const ALLOWED_AI_MODELS = [
   {
+    id: "gemini-2.5-flash",
+    label: "Gemini 2.5 Flash",
+    provider: "gemini",
+    webSearch: true,
+    description: "Live Web Search, fast & current (Google Gemini)",
+  },
+  {
+    id: "gemini-2.5-pro",
+    label: "Gemini 2.5 Pro",
+    provider: "gemini",
+    webSearch: true,
+    description: "Live Web Search & deep reasoning (Google Gemini)",
+  },
+  {
     id: "openrouter/free",
-    label: "Auto (OpenRouter Free)",
+    label: "Auto Router",
+    provider: "openrouter",
+    webSearch: false,
     description: "Automatic free router",
   },
   {
     id: "meta-llama/llama-3.3-70b-instruct:free",
     label: "Llama 3.3 70B",
+    provider: "openrouter",
+    webSearch: false,
     description: "Strong general reasoning (free)",
   },
   {
     id: "google/gemma-3-27b-it:free",
     label: "Gemma 3 27B",
+    provider: "openrouter",
+    webSearch: false,
     description: "Fast & balanced (free)",
   },
   {
     id: "mistralai/mistral-small-3.1-24b-instruct:free",
-    label: "Mistral Small 3.1 24B",
+    label: "Mistral Small 3.1",
+    provider: "openrouter",
+    webSearch: false,
     description: "Concise coding & chat (free)",
   },
 ];
 
-const ALLOWED_AI_MODEL_IDS = new Set(ALLOWED_AI_MODELS.map((m) => m.id));
+const ALLOWED_AI_MODEL_MAP = new Map(ALLOWED_AI_MODELS.map((m) => [m.id, m]));
+
+export function getAiModelConfig(modelId) {
+  return ALLOWED_AI_MODEL_MAP.get(modelId) || ALLOWED_AI_MODEL_MAP.get(DEFAULT_AI_MODEL);
+}
 
 export function validateAiModel(model) {
   if (model === undefined || model === null || model === "") {
     return { valid: true, model: DEFAULT_AI_MODEL };
   }
-  if (typeof model !== "string" || !ALLOWED_AI_MODEL_IDS.has(model.trim())) {
+  if (typeof model !== "string" || !ALLOWED_AI_MODEL_MAP.has(model.trim())) {
     return { valid: false, model: null };
   }
   return { valid: true, model: model.trim() };

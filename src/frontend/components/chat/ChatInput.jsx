@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useEffect, useState, useCallback } from "react";
-import { AudioWaveform } from "lucide-react";
+import { AlertTriangle, AudioWaveform, X } from "lucide-react";
 
 /**
  * ChatInput — Pinned bottom composer aligned to the unified `max-w-3xl mx-auto w-full px-4` rail.
@@ -13,6 +13,8 @@ export default function ChatInput({
   loading,
   error,
   setError,
+  warningNotice = null,
+  onDismissWarning,
   onActivatePresence,
   showScrollBottom = false,
   onScrollToBottom,
@@ -159,6 +161,28 @@ export default function ChatInput({
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
             </svg>
           </button>
+        )}
+
+        {warningNotice && (
+          <div
+            role="status"
+            className="mb-2.5 px-3.5 py-2.5 rounded-xl border border-amber-500/30 bg-amber-500/12 text-amber-300 text-xs flex items-center justify-between gap-3 backdrop-blur-md"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-400" strokeWidth={1.75} />
+              <span className="truncate">{warningNotice}</span>
+            </div>
+            {onDismissWarning && (
+              <button
+                type="button"
+                onClick={onDismissWarning}
+                className="text-amber-300/70 hover:text-amber-100 transition-colors cursor-pointer shrink-0"
+                aria-label="Dismiss notice"
+              >
+                <X className="w-3.5 h-3.5" strokeWidth={1.75} />
+              </button>
+            )}
+          </div>
         )}
 
         {error && (
