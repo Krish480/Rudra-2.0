@@ -3,10 +3,7 @@
 import { useRef, useEffect, useState, useCallback } from "react";
 
 /**
- * ChatInput — Modern floating glassmorphic pill composer with:
- *  1. Auto-expanding textarea (1 to 5 rows)
- *  2. Inline microphone dictation (Web Speech API)
- *  3. Dynamic primary action: Presence orb (empty) / Send arrow (has text)
+ * ChatInput — Pinned bottom composer aligned to the unified `max-w-3xl mx-auto w-full px-4` rail.
  */
 export default function ChatInput({
   message,
@@ -16,6 +13,8 @@ export default function ChatInput({
   error,
   setError,
   onActivatePresence,
+  showScrollBottom = false,
+  onScrollToBottom,
 }) {
   const textareaRef = useRef(null);
   const prevLoadingRef = useRef(loading);
@@ -144,10 +143,25 @@ export default function ChatInput({
   }, [hasText, handleSend, onActivatePresence]);
 
   return (
-    <div className="shrink-0 z-20 px-3 sm:px-6 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-[var(--bg-main)] via-[var(--bg-main)]/95 to-transparent select-none">
-      <div className="max-w-4xl mx-auto">
+    <div className="shrink-0 z-20 relative pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-[var(--bg-main)] via-[var(--bg-main)]/95 to-transparent select-none">
+      <div className="max-w-3xl mx-auto w-full px-4 relative">
+        {/* Floating Scroll to Bottom Pill positioned right above ChatInput dock */}
+        {showScrollBottom && (
+          <button
+            type="button"
+            onClick={onScrollToBottom}
+            aria-label="Scroll to bottom"
+            className="absolute -top-11 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 rounded-full bg-[var(--bg-sidebar)]/95 backdrop-blur-md border border-[var(--border-color)] hover:border-[var(--accent-color)]/50 text-xs font-semibold text-[var(--text-primary)] shadow-lg flex items-center gap-1.5 cursor-pointer transition-colors"
+          >
+            <span>Scroll to bottom</span>
+            <svg className="w-3.5 h-3.5 text-[var(--accent-color)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+            </svg>
+          </button>
+        )}
+
         {error && (
-          <div className="mb-2.5 p-3 rounded-xl border border-red-500/20 bg-red-500/10 text-red-400 text-xs flex items-center justify-between gap-3 animate-fade-in">
+          <div className="mb-2.5 p-3 rounded-xl border border-red-500/20 bg-red-500/10 text-red-400 text-xs flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 min-w-0">
               <span>⚠️</span>
               <span className="truncate">{error}</span>
@@ -163,7 +177,7 @@ export default function ChatInput({
         )}
 
         {micError && (
-          <div className="mb-2.5 p-3 rounded-xl border border-amber-500/20 bg-amber-500/10 text-amber-400 text-xs flex items-center justify-between gap-3 animate-fade-in">
+          <div className="mb-2.5 p-3 rounded-xl border border-amber-500/20 bg-amber-500/10 text-amber-400 text-xs flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 min-w-0">
               <span>🎤</span>
               <span className="truncate">{micError}</span>
@@ -179,7 +193,7 @@ export default function ChatInput({
         )}
 
         {/* Floating Glassmorphic Pill Composer */}
-        <div className="flex items-end gap-2 sm:gap-2.5 p-2 sm:p-2.5 rounded-2xl sm:rounded-3xl shadow-xl transition-all duration-300 focus-within:border-[var(--accent-color)]/70 focus-within:shadow-[0_0_20px_var(--accent-glow)] bg-[var(--bg-input)] backdrop-blur-xl border border-[var(--border-color)]">
+        <div className="flex items-end gap-2 sm:gap-2.5 p-2 sm:p-2.5 rounded-2xl sm:rounded-3xl shadow-xl transition-colors duration-200 focus-within:border-[var(--accent-color)]/70 focus-within:shadow-[0_0_20px_var(--accent-glow)] bg-[var(--bg-input)] backdrop-blur-xl border border-[var(--border-color)]">
           <textarea
             ref={textareaRef}
             rows={1}
@@ -205,11 +219,11 @@ export default function ChatInput({
             onClick={toggleMicrophone}
             disabled={loading}
             aria-label={isListening ? "Stop recording" : "Start voice input"}
-            className={`relative rounded-xl sm:rounded-2xl font-semibold transition-all duration-200 flex items-center justify-center shrink-0 cursor-pointer min-w-[42px] min-h-[42px] ${
+            className={`relative rounded-xl sm:rounded-2xl font-semibold transition-colors duration-200 flex items-center justify-center shrink-0 cursor-pointer min-w-[42px] min-h-[42px] ${
               loading
                 ? "opacity-25 cursor-not-allowed"
                 : isListening
-                ? "bg-red-500/20 border border-red-500/40 text-red-400 shadow-[0_0_12px_rgba(239,68,68,0.2)]"
+                ? "bg-red-500/20 border border-red-500/50 text-red-400 ring-2 ring-red-400/40"
                 : "bg-white/[0.04] border border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-white/[0.08]"
             }`}
           >
@@ -224,12 +238,6 @@ export default function ChatInput({
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 19v4M8 23h8" />
               </svg>
             )}
-            {isListening && (
-              <span
-                className="absolute inset-0 rounded-xl sm:rounded-2xl border-2 border-red-400 animate-ping opacity-40 pointer-events-none"
-                aria-hidden="true"
-              />
-            )}
           </button>
 
           {/* Dynamic Primary Action: Presence Orb or Send */}
@@ -238,11 +246,11 @@ export default function ChatInput({
             onClick={handlePrimaryAction}
             disabled={loading}
             aria-label={hasText ? "Send message" : "Open Rudra Presence Mode"}
-            className={`relative rounded-xl sm:rounded-2xl font-semibold transition-all duration-200 flex items-center justify-center shrink-0 cursor-pointer min-w-[42px] min-h-[42px] ${
+            className={`relative rounded-xl sm:rounded-2xl font-semibold transition-colors duration-200 flex items-center justify-center shrink-0 cursor-pointer min-w-[42px] min-h-[42px] ${
               loading
                 ? "opacity-25 cursor-not-allowed bg-white/[0.03]"
                 : hasText
-                ? "bg-[var(--accent-color)] hover:shadow-[0_0_15px_var(--accent-glow)] hover:scale-[1.04] active:scale-[0.97]"
+                ? "bg-[var(--accent-color)] hover:shadow-[0_0_15px_var(--accent-glow)]"
                 : "rudra-orb-btn"
             }`}
             style={hasText || loading ? { color: "#fff" } : undefined}
@@ -260,13 +268,6 @@ export default function ChatInput({
               <svg className="w-5 h-5 rudra-orb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
               </svg>
-            )}
-
-            {!loading && !hasText && (
-              <span
-                className="absolute inset-0 rounded-xl sm:rounded-2xl rudra-orb-glow pointer-events-none"
-                aria-hidden="true"
-              />
             )}
           </button>
         </div>

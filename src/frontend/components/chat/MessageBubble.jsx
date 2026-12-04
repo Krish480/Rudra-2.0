@@ -2,14 +2,13 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import MarkdownRenderer from "../markdown/MarkdownRenderer";
-import UserAvatar from "../auth/UserAvatar";
 import { getAiSettings } from "@frontend/lib/aiSettings";
 
 // Stateless global locks to ensure only one voice can play simultaneously in the system
 let activeAudio = null;
 let stopActiveAudio = null;
 
-const MessageBubble = ({ role, content, isStreaming = false, user = null }) => {
+const MessageBubble = ({ role, content, isStreaming = false }) => {
   const [audioState, setAudioState] = useState("idle"); // "idle" | "loading" | "playing"
   const [voiceError, setVoiceError] = useState("");
   const [copied, setCopied] = useState(false);
@@ -137,44 +136,38 @@ const MessageBubble = ({ role, content, isStreaming = false, user = null }) => {
     }
   };
 
-  return (
-    <div
-      className={`flex items-start ${
-        role === "user" ? "justify-end" : "justify-start"
-      } animate-fade-in gap-2.5 sm:gap-3 select-text`}
-    >
-      {/* Assistant Avatar */}
-      {role === "assistant" && (
-        <div className="w-8 h-8 rounded-xl border border-[var(--border-color)] bg-[var(--bg-sidebar)] flex items-center justify-center shadow-md shrink-0 select-none">
-          <span className="text-[var(--accent-color)] font-extrabold text-xs tracking-wider">R</span>
+  if (role === "user") {
+    return (
+      <div className="flex justify-end w-full select-text">
+        <div className="max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-tr-xs px-4 py-3 bg-[var(--accent-color)] text-white text-sm leading-relaxed shadow-md break-words whitespace-pre-wrap">
+          {displayedContent}
         </div>
-      )}
+      </div>
+    );
+  }
 
-      <div
-        className={`max-w-[90%] sm:max-w-[78%] px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl text-sm leading-relaxed break-words ${
-          role === "user"
-            ? "bg-[var(--accent-color)] text-white shadow-md rounded-tr-xs"
-            : "bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-secondary)] shadow-sm rounded-tl-xs"
-        }`}
-      >
-        {role === "user" ? (
-          <div className="whitespace-pre-wrap">{displayedContent}</div>
-        ) : (
-          <MarkdownRenderer content={displayedContent} />
-        )}
+  return (
+    <div className="flex items-start gap-3 w-full select-text">
+      {/* Rudra Avatar */}
+      <div className="w-8 h-8 rounded-xl border border-[var(--border-color)] bg-[var(--bg-sidebar)] flex items-center justify-center shadow-sm shrink-0 select-none">
+        <span className="text-[var(--accent-color)] font-extrabold text-xs tracking-wider">R</span>
+      </div>
 
-        {/* Blinking streaming cursor */}
+      {/* Assistant Message Card aligned across the rest of the rail */}
+      <div className="flex-1 min-w-0 px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl rounded-tl-xs bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-secondary)] text-sm leading-relaxed shadow-sm break-words">
+        <MarkdownRenderer content={displayedContent} />
+
         {isStreaming && (
-          <span className="inline-block w-1.5 h-3.5 bg-[var(--accent-color)] ml-1 rounded-sm animate-pulse" />
+          <span className="inline-block w-1.5 h-3.5 bg-[var(--accent-color)] ml-1 align-middle rounded-sm" />
         )}
 
         {/* Assistant Action Footer: Listen + Copy + Sound Wave */}
-        {role === "assistant" && !isStreaming && Boolean(displayedContent) && (
+        {!isStreaming && Boolean(displayedContent) && (
           <div className="flex flex-wrap items-center gap-2 mt-2.5 pt-2 border-t border-[var(--border-color)] select-none">
             <button
               type="button"
               onClick={handleVoiceClick}
-              className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium transition-all duration-200 cursor-pointer ${
+              className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
                 audioState === "playing"
                   ? "bg-[var(--accent-color)]/15 text-[var(--accent-color)]"
                   : "hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -194,7 +187,7 @@ const MessageBubble = ({ role, content, isStreaming = false, user = null }) => {
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                 </svg>
               ) : audioState === "playing" ? (
-                <svg className="w-3.5 h-3.5 text-[var(--accent-color)] animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-3.5 h-3.5 text-[var(--accent-color)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
               ) : (
@@ -204,7 +197,6 @@ const MessageBubble = ({ role, content, isStreaming = false, user = null }) => {
               )}
             </button>
 
-            {/* Copy response button */}
             <button
               type="button"
               onClick={handleCopyResponse}
@@ -229,7 +221,6 @@ const MessageBubble = ({ role, content, isStreaming = false, user = null }) => {
               )}
             </button>
 
-            {/* Interactive sound wave */}
             {audioState === "playing" && (
               <div className="sound-wave-container">
                 <span className="sound-wave-bar" />
@@ -237,14 +228,14 @@ const MessageBubble = ({ role, content, isStreaming = false, user = null }) => {
                 <span className="sound-wave-bar" />
                 <span className="sound-wave-bar" />
                 <span className="sound-wave-bar" />
-                <span className="text-[10px] text-[var(--accent-color)] font-bold uppercase tracking-widest pl-1.5 shimmer-pulse">
+                <span className="text-[10px] text-[var(--accent-color)] font-bold uppercase tracking-widest pl-1.5">
                   Speaking
                 </span>
               </div>
             )}
 
             {voiceError && (
-              <span className="text-[10px] text-red-400 font-medium ml-1 animate-fade-in flex items-center gap-1.5">
+              <span className="text-[10px] text-red-400 font-medium ml-1 flex items-center gap-1.5">
                 ⚠️ {voiceError}
                 <button
                   onClick={() => setVoiceError("")}
@@ -257,11 +248,6 @@ const MessageBubble = ({ role, content, isStreaming = false, user = null }) => {
           </div>
         )}
       </div>
-
-      {/* User Avatar */}
-      {role === "user" && (
-        <UserAvatar user={user} sizeClass="w-8 h-8 text-xs" roundedClass="rounded-xl" />
-      )}
     </div>
   );
 };
