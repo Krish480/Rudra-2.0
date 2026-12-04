@@ -82,11 +82,13 @@ const MessageBubble = ({ role, content, isStreaming = false, onVoiceNotice }) =>
         const errorData = await res.json().catch(() => ({}));
         const msg = errorData.message || "Voice generation failed.";
         if (
-          errorData.code === "ELEVENLABS_QUOTA_EXCEEDED" ||
-          errorData.code === "ELEVENLABS_RATE_LIMITED" ||
-          errorData.code === "ALL_TTS_FAILED"
+          onVoiceNotice &&
+          (errorData.code === "ELEVENLABS_QUOTA_EXCEEDED" ||
+            errorData.code === "ELEVENLABS_RATE_LIMITED")
         ) {
-          onVoiceNotice?.(msg);
+          onVoiceNotice(msg);
+          if (isMountedRef.current) setAudioState("idle");
+          return;
         }
         throw new Error(msg);
       }

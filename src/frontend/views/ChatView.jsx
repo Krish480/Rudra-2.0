@@ -239,7 +239,12 @@ export default function ChatView() {
     }
   }, []);
 
-  /* ── Core Send Logic (shared by normal chat + presence) ── */
+  const handleShowWarning = useCallback((notice) => {
+    setError(null);
+    setWarningNotice(notice);
+  }, []);
+
+  /* Core Send Logic (shared by normal chat + presence) */
 
   const sendMessageCore = useCallback(async (textToSend, { isPresence = false } = {}) => {
     if (!textToSend || !isAuthenticated || isAiResponding) {
@@ -389,6 +394,7 @@ export default function ChatView() {
             }
 
             if (eventData.fallbackNotice) {
+              setError(null);
               setWarningNotice(eventData.fallbackNotice);
             }
 
@@ -405,6 +411,7 @@ export default function ChatView() {
                 upsertStreamingBubble(streamedText, false);
               }
               if (eventData.fallbackNotice) {
+                setError(null);
                 setWarningNotice(eventData.fallbackNotice);
               }
               if (eventData.title) {
@@ -446,6 +453,7 @@ export default function ChatView() {
       }
 
       if (data.fallbackNotice) {
+        setError(null);
         setWarningNotice(data.fallbackNotice);
       }
 
@@ -459,6 +467,7 @@ export default function ChatView() {
       }
       console.error("Send Message Error:", err);
       const errMsg = err.message || "Connection error. Failed to send message.";
+      setWarningNotice(null);
       setError(errMsg);
 
       if (!isPresence) {
@@ -561,7 +570,7 @@ export default function ChatView() {
           loading={isAiResponding}
           isChatLoading={isChatLoading}
           onQuickAction={setMessage}
-          onVoiceNotice={setWarningNotice}
+          onVoiceNotice={handleShowWarning}
           user={currentUser}
         />
 

@@ -37,6 +37,7 @@ export async function generateAndSaveTitle(conversationId, userId, message, requ
   try {
     let generatedTitle = (
       await createChatCompletion({
+        model: "openrouter/free",
         timeoutMs: 5000,
         messages: [
           {

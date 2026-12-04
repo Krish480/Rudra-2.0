@@ -28,12 +28,13 @@ describe("AI model allowlist & routing config", () => {
     assert.equal(getAiModelConfig("openrouter/free").provider, "openrouter");
   });
 
-  it("selects the newest non-deprecated Gemini flash and pro models while skipping specialized variants", () => {
+  it("prefers free-tier stable GA Gemini models ahead of preview/exp variants while skipping specialized models", () => {
     const sampleModels = [
       { name: "models/gemini-2.0-flash", supportedGenerationMethods: ["generateContent"] },
+      { name: "models/gemini-2.0-flash-lite", supportedGenerationMethods: ["generateContent"] },
+      { name: "models/gemini-2.5-flash", supportedGenerationMethods: ["generateContent"] },
       { name: "models/gemini-2.5-flash-tts", supportedGenerationMethods: ["generateContent"] },
       { name: "models/gemini-2.5-flash-image", supportedGenerationMethods: ["generateContent"] },
-      { name: "models/gemini-3-flash-lite", supportedGenerationMethods: ["generateContent"] },
       { name: "models/gemini-3-flash-preview", supportedGenerationMethods: ["generateContent"] },
       { name: "models/gemini-2.5-pro", supportedGenerationMethods: ["generateContent"] },
       { name: "models/gemini-3.1-pro-preview", supportedGenerationMethods: ["generateContent"] },
@@ -44,8 +45,14 @@ describe("AI model allowlist & routing config", () => {
       },
     ];
 
-    assert.equal(selectBestGeminiModel(sampleModels, "flash"), "gemini-3-flash-preview");
-    assert.equal(selectBestGeminiModel(sampleModels, "pro"), "gemini-3.1-pro-preview");
+    assert.equal(selectBestGeminiModel(sampleModels, "flash"), "gemini-2.5-flash");
+    assert.equal(selectBestGeminiModel(sampleModels, "pro"), "gemini-2.5-pro");
+
+    // Falls back to preview if no stable GA model exists
+    const previewOnly = [
+      { name: "models/gemini-3-flash-preview", supportedGenerationMethods: ["generateContent"] },
+    ];
+    assert.equal(selectBestGeminiModel(previewOnly, "flash"), "gemini-3-flash-preview");
 
     const liteOnly = [
       { name: "models/gemini-2.5-flash-lite", supportedGenerationMethods: ["generateContent"] },

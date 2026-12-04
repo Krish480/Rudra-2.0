@@ -1,6 +1,6 @@
 /**
- * Direct Google Gemini REST Client (Standard & SSE Streaming) with Dynamic Model Resolution
- * and Live Google Search Grounding
+ * Direct Google Gemini REST Client (Standard & SSE Streaming) with Dynamic Model Resolution,
+ * Free-Tier-Safe Ranking, Grounding Fallback, Pro->Flash Step-Down, and Live Google Search.
  * Rudra 2.0
  */
 
@@ -35,6 +35,19 @@ const EXCLUDED_MODEL_SUBSTRINGS = [
   "gemini-pro-vision",
 ];
 
+// Explicit free-tier preference order for stable GA models
+const STABLE_FLASH_PRIORITY = [
+  "gemini-2.5-flash",
+  "gemini-2.0-flash",
+  "gemini-2.0-flash-001",
+  "gemini-2.0-flash-lite",
+];
+
+const STABLE_PRO_PRIORITY = [
+  "gemini-2.5-pro",
+  "gemini-1.5-pro",
+];
+
 function getModelCacheStore() {
   if (!globalThis.__rudraGeminiModelCache) {
     globalThis.__rudraGeminiModelCache = {
@@ -65,11 +78,18 @@ function extractGeminiVersionScore(id) {
 }
 
 /**
- * Selects the newest, non-deprecated Google Gemini model ID for a given tier ("flash" | "pro")
- * from the `/v1beta/models` response list. Exported for unit testing.
+ * Selects the best free-tier-safe, non-deprecated Google Gemini model ID for a given tier
+ * (`"flash"` | `"pro"`) from `/v1beta/models`.
+ *
+ * Ranking rules:
+ * - Always prefers stable GA models with free-tier quota (`gemini-2.5-flash`, `gemini-2.0-flash`,
+ *   `gemini-2.0-flash-lite` / `gemini-2.5-pro`) ahead of `-preview` or `-exp` models (which often have `limit: 0`).
+ * - Excludes `-tts`, `-image`, `-audio`, `-vision`, `embedding`, etc.
+ * - For `flash` tier, prefers standard flash models over `-lite` if both are stable GA unless ranked explicitly.
  */
 export function selectBestGeminiModel(rawModels, tier = "flash") {
   const normalizedTier = tier === "pro" ? "pro" : "flash";
+  const priorityList = normalizedTier === "pro" ? STABLE_PRO_PRIORITY : STABLE_FLASH_PRIORITY;
 
   const eligible = (Array.isArray(rawModels) ? rawModels : [])
     .filter((entry) => {
@@ -97,17 +117,17 @@ export function selectBestGeminiModel(rawModels, tier = "flash") {
       const lower = id.toLowerCase();
       const version = extractGeminiVersionScore(lower);
       const isLite = lower.includes("-lite") || lower.includes("-8b");
-      const isPreview = lower.includes("preview");
-      const isExp = lower.includes("-exp");
+      const isPreview = lower.includes("preview") || lower.includes("-exp");
       const isLatestAlias = lower.endsWith("-latest");
+      const explicitIdx = priorityList.indexOf(lower);
 
       return {
         id,
         version,
         isLite,
         isPreview,
-        isExp,
         isLatestAlias,
+        explicitIdx,
       };
     });
 
@@ -115,19 +135,30 @@ export function selectBestGeminiModel(rawModels, tier = "flash") {
     return null;
   }
 
-  // Prefer non-lite Flash models whenever at least one standard Flash model exists
-  const nonLite = eligible.filter((m) => !m.isLite);
-  const pool = normalizedTier === "flash" && nonLite.length > 0 ? nonLite : eligible;
-
-  pool.sort((a, b) => {
-    if (b.version !== a.version) return b.version - a.version;
-    if (a.isExp !== b.isExp) return a.isExp ? 1 : -1;
+  eligible.sort((a, b) => {
+    // 1. Always prefer stable GA models over -preview / -exp models
     if (a.isPreview !== b.isPreview) return a.isPreview ? 1 : -1;
+
+    // 2. Respect explicit free-tier-friendly GA priority when matched
+    if (a.explicitIdx !== -1 || b.explicitIdx !== -1) {
+      if (a.explicitIdx === -1) return 1;
+      if (b.explicitIdx === -1) return -1;
+      return a.explicitIdx - b.explicitIdx;
+    }
+
+    // 3. Within same stability class, prefer non-lite standard models
+    if (a.isLite !== b.isLite) return a.isLite ? 1 : -1;
+
+    // 4. Higher semantic version first
+    if (b.version !== a.version) return b.version - a.version;
+
+    // 5. Concrete pinned version before -latest alias
     if (a.isLatestAlias !== b.isLatestAlias) return a.isLatestAlias ? 1 : -1;
+
     return a.id.localeCompare(b.id);
   });
 
-  return pool[0].id;
+  return eligible[0].id;
 }
 
 function parseErrorDetail(rawText) {
@@ -213,8 +244,7 @@ async function fetchAvailableGeminiModels({ forceRefresh = false, timeoutMs = 45
 }
 
 /**
- * Resolves an active, non-deprecated Google Gemini model ID for the requested tier
- * (`"flash"` | `"pro"` or logical ID like `"gemini-2.5-flash"` / `"gemini-2.5-pro"`).
+ * Resolves an active, free-tier-safe Google Gemini model ID for the requested tier.
  * Cached in memory for 10 minutes.
  */
 export async function resolveGeminiModel(tierOrId = "flash", { forceRefresh = false } = {}) {
@@ -297,7 +327,7 @@ export async function verifyGeminiStatus({ forceRefresh = false } = {}) {
   }
 }
 
-function convertMessagesToGeminiPayload(messages) {
+function convertMessagesToGeminiPayload(messages, { enableSearch = true } = {}) {
   const systemParts = [];
   const contents = [];
 
@@ -326,10 +356,11 @@ function convertMessagesToGeminiPayload(messages) {
     contents.push({ role: "user", parts: [{ text: "Hello" }] });
   }
 
-  const payload = {
-    contents,
-    tools: [{ google_search: {} }],
-  };
+  const payload = { contents };
+
+  if (enableSearch) {
+    payload.tools = [{ google_search: {} }];
+  }
 
   if (systemParts.length > 0) {
     payload.systemInstruction = { parts: systemParts };
@@ -347,34 +378,77 @@ function extractGeminiText(candidateResponse) {
     .join("");
 }
 
-/**
- * Sends a non-streaming request to Google Gemini with Google Search Grounding enabled.
- * Dynamically resolves the active model ID for the requested tier and self-heals on 404.
- */
-export async function createGeminiCompletion({
-  messages,
-  model = "gemini-2.5-flash",
-  timeoutMs = 20000,
-}) {
-  assertGeminiConfigured();
+function isQuotaOrRateError(err) {
+  return (
+    err instanceof AIProviderError &&
+    (err.code === "QUOTA_EXCEEDED" || err.code === "RATE_LIMITED" || err.status === 429)
+  );
+}
 
-  const tier = getTierFromModelOrTier(model);
-  let resolvedModel = await resolveGeminiModel(tier);
+async function buildGeminiExecutionSteps(tier) {
+  const steps = [];
+  const primaryModel = await resolveGeminiModel(tier);
 
+  steps.push({
+    modelId: primaryModel,
+    tier,
+    enableSearch: true,
+    fallbackNotice: null,
+  });
+
+  // Step 2: Retry same Gemini model without google_search grounding if Search quota hits 429
+  steps.push({
+    modelId: primaryModel,
+    tier,
+    enableSearch: false,
+    fallbackNotice:
+      tier === "pro"
+        ? `Gemini Pro live web search free quota reached — answered with ${primaryModel} standard mode.`
+        : `Gemini live web search free quota reached — answered with ${primaryModel} standard mode.`,
+  });
+
+  // Step 3 & 4: If user selected Pro tier and Free Tier limit:0 blocks Pro, step down to resolved Flash
+  if (tier === "pro") {
+    const flashModel = await resolveGeminiModel("flash");
+    if (flashModel && flashModel !== primaryModel) {
+      steps.push({
+        modelId: flashModel,
+        tier: "flash",
+        enableSearch: true,
+        fallbackNotice: `Gemini Pro free quota reached — stepped down to ${flashModel} (Live Web Search).`,
+      });
+      steps.push({
+        modelId: flashModel,
+        tier: "flash",
+        enableSearch: false,
+        fallbackNotice: `Gemini Pro & search quota reached — answered with ${flashModel} standard mode.`,
+      });
+    }
+  }
+
+  return steps;
+}
+
+async function executeSingleGeminiRequest({ modelId, messages, enableSearch, timeoutMs }) {
   for (let attempt = 0; attempt < 2; attempt++) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
+      const activeModel =
+        attempt === 0
+          ? modelId
+          : await resolveGeminiModel(getTierFromModelOrTier(modelId), { forceRefresh: true });
+
       const response = await fetch(
-        `${GEMINI_API_BASE}/${encodeURIComponent(resolvedModel)}:generateContent`,
+        `${GEMINI_API_BASE}/${encodeURIComponent(activeModel)}:generateContent`,
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             "x-goog-api-key": config.gemini.apiKey,
           },
-          body: JSON.stringify(convertMessagesToGeminiPayload(messages)),
+          body: JSON.stringify(convertMessagesToGeminiPayload(messages, { enableSearch })),
           signal: controller.signal,
         }
       );
@@ -383,7 +457,6 @@ export async function createGeminiCompletion({
         const errorText = await response.text().catch(() => "");
         if (response.status === 404 && attempt === 0) {
           invalidateGeminiModelCache();
-          resolvedModel = await resolveGeminiModel(tier, { forceRefresh: true });
           continue;
         }
         throw classifyAIHttpError({
@@ -406,7 +479,7 @@ export async function createGeminiCompletion({
         });
       }
 
-      return text;
+      return { content: text, modelUsed: activeModel };
     } catch (err) {
       if (err instanceof AIProviderError) throw err;
       const isTimeout = err?.name === "AbortError";
@@ -425,24 +498,24 @@ export async function createGeminiCompletion({
       clearTimeout(timeout);
     }
   }
+
+  throw new AIProviderError({
+    provider: "gemini",
+    code: "MODEL_UNAVAILABLE",
+    status: 404,
+    fallbackEligible: true,
+    message: "Google Gemini model could not be resolved.",
+  });
 }
 
-/**
- * Streams a Google Gemini completion over SSE (`?alt=sse`) with Google Search Grounding enabled.
- * Dynamically resolves the active model ID for the requested tier and self-heals on 404.
- */
-export async function streamGeminiCompletion({
+async function executeSingleGeminiStream({
+  modelId,
   messages,
-  model = "gemini-2.5-flash",
-  timeoutMs = 30000,
+  enableSearch,
+  timeoutMs,
   onToken,
   signal,
 }) {
-  assertGeminiConfigured();
-
-  const tier = getTierFromModelOrTier(model);
-  let resolvedModel = await resolveGeminiModel(tier);
-
   for (let attempt = 0; attempt < 2; attempt++) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -456,15 +529,20 @@ export async function streamGeminiCompletion({
     let emittedContent = "";
 
     try {
+      const activeModel =
+        attempt === 0
+          ? modelId
+          : await resolveGeminiModel(getTierFromModelOrTier(modelId), { forceRefresh: true });
+
       const response = await fetch(
-        `${GEMINI_API_BASE}/${encodeURIComponent(resolvedModel)}:streamGenerateContent?alt=sse`,
+        `${GEMINI_API_BASE}/${encodeURIComponent(activeModel)}:streamGenerateContent?alt=sse`,
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             "x-goog-api-key": config.gemini.apiKey,
           },
-          body: JSON.stringify(convertMessagesToGeminiPayload(messages)),
+          body: JSON.stringify(convertMessagesToGeminiPayload(messages, { enableSearch })),
           signal: controller.signal,
         }
       );
@@ -473,7 +551,6 @@ export async function streamGeminiCompletion({
         const errorText = await response.text().catch(() => "");
         if (response.status === 404 && attempt === 0) {
           invalidateGeminiModelCache();
-          resolvedModel = await resolveGeminiModel(tier, { forceRefresh: true });
           continue;
         }
         const classified = classifyAIHttpError({
@@ -540,7 +617,7 @@ export async function streamGeminiCompletion({
         throw emptyErr;
       }
 
-      return { content: emittedContent };
+      return { content: emittedContent, modelUsed: activeModel };
     } catch (err) {
       if (err instanceof AIProviderError) {
         err.emittedContent = emittedContent;
@@ -567,4 +644,103 @@ export async function streamGeminiCompletion({
       }
     }
   }
+
+  throw new AIProviderError({
+    provider: "gemini",
+    code: "MODEL_UNAVAILABLE",
+    status: 404,
+    fallbackEligible: true,
+    message: "Google Gemini streaming model could not be resolved.",
+  });
+}
+
+/**
+ * Sends a non-streaming request to Google Gemini with Google Search Grounding enabled.
+ * Automatically degrades cleanly on 429 (`google_search` -> standard mode -> `pro` to `flash` step-down).
+ */
+export async function createGeminiCompletion({
+  messages,
+  model = "gemini-2.5-flash",
+  timeoutMs = 20000,
+}) {
+  assertGeminiConfigured();
+  const tier = getTierFromModelOrTier(model);
+  const steps = await buildGeminiExecutionSteps(tier);
+
+  let lastError = null;
+  for (const step of steps) {
+    try {
+      const res = await executeSingleGeminiRequest({
+        modelId: step.modelId,
+        messages,
+        enableSearch: step.enableSearch,
+        timeoutMs,
+      });
+      return {
+        content: res.content,
+        modelUsed: res.modelUsed,
+        fallbackNotice: step.fallbackNotice,
+      };
+    } catch (err) {
+      lastError = err;
+      if (!isQuotaOrRateError(err)) {
+        throw err;
+      }
+    }
+  }
+
+  throw lastError;
+}
+
+/**
+ * Streams a Google Gemini completion over SSE (`?alt=sse`) with Google Search Grounding enabled.
+ * Automatically degrades cleanly on 429 (`google_search` -> standard mode -> `pro` to `flash` step-down).
+ */
+export async function streamGeminiCompletion({
+  messages,
+  model = "gemini-2.5-flash",
+  timeoutMs = 30000,
+  onToken,
+  onFallbackNotice,
+  signal,
+}) {
+  assertGeminiConfigured();
+  const tier = getTierFromModelOrTier(model);
+  const steps = await buildGeminiExecutionSteps(tier);
+
+  let lastError = null;
+  for (const step of steps) {
+    let chunkEmitted = false;
+    try {
+      const res = await executeSingleGeminiStream({
+        modelId: step.modelId,
+        messages,
+        enableSearch: step.enableSearch,
+        timeoutMs,
+        signal,
+        onToken: (token) => {
+          if (!chunkEmitted && step.fallbackNotice) {
+            onFallbackNotice?.(step.fallbackNotice, step.modelId);
+          }
+          chunkEmitted = true;
+          onToken?.(token);
+        },
+      });
+      return {
+        content: res.content,
+        modelUsed: res.modelUsed,
+        fallbackNotice: step.fallbackNotice,
+      };
+    } catch (err) {
+      if (signal?.aborted || err?.emittedContent) {
+        throw err;
+      }
+      lastError = err;
+      if (!isQuotaOrRateError(err)) {
+        throw err;
+      }
+    }
+  }
+
+  throw lastError;
 }

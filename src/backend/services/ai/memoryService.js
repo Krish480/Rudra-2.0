@@ -112,6 +112,7 @@ export async function extractAndSaveMemory(userId, userMessage, requestId) {
   try {
     let content = (
       await createChatCompletion({
+        model: "openrouter/free",
         timeoutMs: 6000,
         messages: [
           {
@@ -150,7 +151,7 @@ export async function extractAndSaveMemory(userId, userMessage, requestId) {
       }
     }
   } catch (e) {
-    logger.error("Memory extraction failed", {
+    logger.warn("Background memory extraction skipped", {
       requestId,
       route: "/api/chat",
       error: e.message,

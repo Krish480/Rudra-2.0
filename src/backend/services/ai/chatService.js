@@ -97,15 +97,24 @@ async function runSingleCompletion({ model, messages, timeoutMs = 15000 }) {
   if (meta.provider === "gemini") {
     return await createGeminiCompletion({ messages, model: meta.id, timeoutMs });
   }
-  return await createChatCompletion({ messages, model: meta.id, timeoutMs });
+  const content = await createChatCompletion({ messages, model: meta.id, timeoutMs });
+  return { content, modelUsed: meta.id, fallbackNotice: null };
 }
 
-async function runSingleStream({ model, messages, timeoutMs = 25000, onToken, signal }) {
+async function runSingleStream({ model, messages, timeoutMs = 25000, onToken, onFallbackNotice, signal }) {
   const meta = getAiModelConfig(model);
   if (meta.provider === "gemini") {
-    return await streamGeminiCompletion({ messages, model: meta.id, timeoutMs, onToken, signal });
+    return await streamGeminiCompletion({
+      messages,
+      model: meta.id,
+      timeoutMs,
+      onToken,
+      onFallbackNotice,
+      signal,
+    });
   }
-  return await streamChatCompletion({ messages, model: meta.id, timeoutMs, onToken, signal });
+  const result = await streamChatCompletion({ messages, model: meta.id, timeoutMs, onToken, signal });
+  return { content: result.content, modelUsed: meta.id, fallbackNotice: null };
 }
 
 /**
@@ -186,11 +195,14 @@ export async function processChatTurn({
   let fallbackNotice = null;
 
   try {
-    aiReply = await runSingleCompletion({
+    const primaryRes = await runSingleCompletion({
       timeoutMs: 20000,
       model,
       messages: prep.buildMessages(model),
     });
+    aiReply = primaryRes.content;
+    answeredModel = primaryRes.modelUsed || model;
+    fallbackNotice = primaryRes.fallbackNotice || null;
   } catch (primaryErr) {
     const fallbacks = isFallbackEligibleError(primaryErr) ? getFallbackModels(model) : [];
     let resolved = false;
@@ -205,15 +217,16 @@ export async function processChatTurn({
           code: primaryErr.code,
           status: primaryErr.status,
         });
-        aiReply = await runSingleCompletion({
+        const candidateRes = await runSingleCompletion({
           timeoutMs: 20000,
           model: candidateModel,
           messages: prep.buildMessages(candidateModel),
         });
-        answeredModel = candidateModel;
+        aiReply = candidateRes.content;
+        answeredModel = candidateRes.modelUsed || candidateModel;
         fallbackNotice = formatFallbackNotice({
           primaryModel: model,
-          fallbackModel: candidateModel,
+          fallbackModel: answeredModel,
           error: primaryErr,
         });
         resolved = true;
@@ -306,11 +319,19 @@ export async function streamChatTurn({
           model,
           timeoutMs: 30000,
           signal,
+          onFallbackNotice: (notice, activeModel) => {
+            fallbackNotice = notice;
+            sendEvent({ fallbackNotice: notice, model: activeModel });
+          },
           onToken: (token) => {
             sendEvent({ token });
           },
         });
         finalReply = result.content;
+        answeredModel = result.modelUsed || model;
+        if (result.fallbackNotice) {
+          fallbackNotice = result.fallbackNotice;
+        }
       } catch (streamErr) {
         if (signal?.aborted) {
           controller.close();
@@ -336,19 +357,24 @@ export async function streamChatTurn({
 
         if (sameModelEligible && streamErr.code !== "INVALID_API_KEY") {
           try {
-            const nonStreamReply = await runSingleCompletion({
+            const nonStreamRes = await runSingleCompletion({
               messages: prep.buildMessages(model),
               model,
               timeoutMs: 20000,
             });
-            finalReply = nonStreamReply;
+            finalReply = nonStreamRes.content;
+            answeredModel = nonStreamRes.modelUsed || model;
+            fallbackNotice = nonStreamRes.fallbackNotice || null;
+            if (fallbackNotice) {
+              sendEvent({ fallbackNotice, model: answeredModel });
+            }
             if (!emittedContent) {
-              sendEvent({ token: nonStreamReply });
-            } else if (nonStreamReply.startsWith(emittedContent)) {
-              const remainder = nonStreamReply.slice(emittedContent.length);
+              sendEvent({ token: finalReply });
+            } else if (finalReply.startsWith(emittedContent)) {
+              const remainder = finalReply.slice(emittedContent.length);
               if (remainder) sendEvent({ token: remainder });
             } else {
-              sendEvent({ replace: nonStreamReply });
+              sendEvent({ replace: finalReply });
             }
             recovered = true;
           } catch (sameErr) {
@@ -368,27 +394,38 @@ export async function streamChatTurn({
           const candidates = getFallbackModels(model);
 
           for (const candidateModel of candidates) {
+            let emittedFallbackNotice = false;
             try {
-              const notice = formatFallbackNotice({
-                primaryModel: model,
-                fallbackModel: candidateModel,
-                error: streamErr,
-              });
-              sendEvent({ fallbackNotice: notice, model: candidateModel });
-
               const candidateResult = await runSingleStream({
                 messages: prep.buildMessages(candidateModel),
                 model: candidateModel,
                 timeoutMs: 30000,
                 signal,
                 onToken: (token) => {
+                  if (!emittedFallbackNotice) {
+                    emittedFallbackNotice = true;
+                    const notice = formatFallbackNotice({
+                      primaryModel: model,
+                      fallbackModel: candidateModel,
+                      error: streamErr,
+                    });
+                    fallbackNotice = notice;
+                    sendEvent({ fallbackNotice: notice, model: candidateModel });
+                  }
                   sendEvent({ token });
                 },
               });
 
               finalReply = candidateResult.content;
-              answeredModel = candidateModel;
-              fallbackNotice = notice;
+              answeredModel = candidateResult.modelUsed || candidateModel;
+              if (!emittedFallbackNotice) {
+                fallbackNotice = formatFallbackNotice({
+                  primaryModel: model,
+                  fallbackModel: answeredModel,
+                  error: streamErr,
+                });
+                sendEvent({ fallbackNotice, model: answeredModel });
+              }
               recovered = true;
               break;
             } catch (fallbackErr) {
@@ -404,14 +441,15 @@ export async function streamChatTurn({
                     model: candidateModel,
                     timeoutMs: 20000,
                   });
-                  finalReply = directFallback;
-                  answeredModel = candidateModel;
+                  finalReply = directFallback.content;
+                  answeredModel = directFallback.modelUsed || candidateModel;
                   fallbackNotice = formatFallbackNotice({
                     primaryModel: model,
-                    fallbackModel: candidateModel,
+                    fallbackModel: answeredModel,
                     error: streamErr,
                   });
-                  sendEvent({ token: directFallback });
+                  sendEvent({ fallbackNotice, model: answeredModel });
+                  sendEvent({ token: finalReply });
                   recovered = true;
                   break;
                 } catch {
