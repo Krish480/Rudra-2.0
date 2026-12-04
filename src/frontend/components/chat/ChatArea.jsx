@@ -2,29 +2,32 @@
 
 import { useEffect, useRef, useCallback } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { BookOpen, ChevronRight, Code2, Compass, Rocket } from "lucide-react";
+import { AI_MODEL_OPTIONS, useAiSettings } from "@frontend/lib/aiSettings";
 import MessageBubble from "./MessageBubble";
 
 const STARTER_PROMPTS = [
   {
-    icon: "🚀",
+    Icon: Rocket,
     title: "Build a Project",
     subtitle: "Code a web app, server, or API step-by-step.",
     prompt: "Help me build a new web application step-by-step.",
   },
   {
-    icon: "💻",
+    Icon: Code2,
     title: "Coding Help",
     subtitle: "Debug errors, review syntax, or write functions.",
     prompt: "I need help debugging a coding error and reviewing my syntax.",
   },
   {
-    icon: "📚",
+    Icon: BookOpen,
     title: "Study Assistant",
     subtitle: "Summarize complex articles, or prepare for tests.",
     prompt: "Can you help me summarize a complex topic and prepare a study plan?",
   },
   {
-    icon: "🎯",
+    Icon: Compass,
     title: "Career Guidance",
     subtitle: "Review resume structure or practice mock interviews.",
     prompt: "Help me review my resume structure and prepare for a mock interview.",
@@ -44,6 +47,9 @@ export default function ChatArea({
   const isNearBottomRef = useRef(true);
   const prevCountRef = useRef(0);
   const wasChatLoadingRef = useRef(false);
+  const { selectedModel } = useAiSettings();
+  const activeModelLabel =
+    AI_MODEL_OPTIONS.find((item) => item.id === selectedModel)?.label || "Auto Router";
 
   const handleScroll = useCallback(() => {
     const el = scrollRef.current;
@@ -127,7 +133,20 @@ export default function ChatArea({
         ref={scrollRef}
         className="flex-1 min-h-0 overflow-y-auto relative flex flex-col scrollbar-thin"
       >
-        <div className="max-w-3xl mx-auto w-full px-4 py-8 my-auto flex flex-col items-center text-center select-none">
+        <div className="max-w-3xl mx-auto w-full px-4 py-4 sm:py-8 my-auto flex flex-col items-center text-center select-none">
+          <Link
+            href="/settings"
+            className="mb-3.5 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-[var(--border-color)] hover:border-white/20 hover:bg-white/[0.07] text-[11px] sm:text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+            title="Configure AI model and voice studio"
+          >
+            <span
+              aria-hidden="true"
+              className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]"
+            />
+            <span>{activeModelLabel}</span>
+            <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)]" strokeWidth={1.75} />
+          </Link>
+
           <div className="relative w-14 h-14 sm:w-16 sm:h-16 mb-3 drop-shadow-[0_0_15px_var(--accent-glow)]">
             <Image
               src="/Rudra logo.png"
@@ -147,20 +166,24 @@ export default function ChatArea({
             Choose a direction or start typing below.
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mt-6 w-full">
-            {STARTER_PROMPTS.map((item) => (
+          <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 gap-2.5 sm:gap-3 mt-5 sm:mt-6 w-full">
+            {STARTER_PROMPTS.map(({ Icon, title, subtitle, prompt }) => (
               <button
-                key={item.title}
+                key={title}
                 type="button"
-                onClick={() => onQuickAction?.(item.prompt)}
-                className="glass-card cursor-pointer text-left p-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)]/40 hover:border-[var(--accent-color)]/45 hover:bg-[var(--bg-card)]/65 transition-colors select-none min-h-[76px]"
+                onClick={() => onQuickAction?.(prompt)}
+                className="glass-card cursor-pointer text-left p-3.5 sm:p-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)]/40 hover:border-white/15 hover:bg-white/[0.04] transition-colors select-none flex items-start gap-3"
               >
-                <div className="font-semibold text-[var(--text-primary)] text-xs sm:text-sm mb-1 flex items-center gap-2">
-                  <span>{item.icon}</span>
-                  <span>{item.title}</span>
+                <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
+                  <Icon className="w-4 h-4" strokeWidth={1.75} />
                 </div>
-                <div className="text-[11px] sm:text-xs text-[var(--text-muted)] leading-relaxed">
-                  {item.subtitle}
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold text-[var(--text-primary)] text-xs sm:text-sm mb-0.5">
+                    {title}
+                  </div>
+                  <div className="text-[11px] sm:text-xs text-[var(--text-muted)] leading-relaxed line-clamp-1 sm:line-clamp-2">
+                    {subtitle}
+                  </div>
                 </div>
               </button>
             ))}
